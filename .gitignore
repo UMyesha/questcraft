@@ -1,0 +1,29 @@
+# dependencies
+node_modules/
+
+# next.js
+.next/
+out/
+next-env.d.ts
+*.tsbuildinfo
+
+# testing
+coverage/
+test-results/
+playwright-report/
+blob-report/
+
+# env — only the example is committed
+.env
+.env.*
+!.env.example
+
+# misc
+.DS_Store
+npm-debug.log*
+
+# Restricted third-party game assets. NEVER commit these, and never place them
+# in a public release, archive, or CI artifact. Remove this rule only if
+# docs/art-direction.md records that the license explicitly permits public
+# redistribution of the raw files.
+public/game/vendor/

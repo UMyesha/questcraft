@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: typecheck · lint · test · build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      # ESLint (incl. the src/domain purity rule) + the palette raw-color check
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+
+  docker:
+    name: docker image builds
+    runs-on: ubuntu-latest
+    needs: verify
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      # Built from public git only: restricted vendor assets never exist in this context.
+      - run: docker build --tag questcraft:ci .
+      # Run the image, don't just build it: `next start` must boot with
+      # production dependencies only.
+      - name: Smoke-test the running container
+        run: |
+          docker run -d --name questcraft-ci -p 3000:3000 questcraft:ci
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:3000/ | grep -q QuestCraft; then
+              echo "container serves the app"
+              exit 0
+            fi
+            sleep 1
+          done
+          docker logs questcraft-ci
+          exit 1

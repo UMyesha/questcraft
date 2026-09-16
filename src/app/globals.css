@@ -1,0 +1,58 @@
+@import "tailwindcss";
+
+/*
+ * Colors come only from src/game/palette.ts. RootLayout writes each palette
+ * entry onto <html> as a --qc-* custom property; this block maps those onto
+ * Tailwind color names and clears Tailwind's default palette, so off-palette
+ * utilities such as `bg-slate-500` do not exist. src/game/palette.test.ts fails
+ * if a palette color is missing here, and `npm run lint` fails on any raw color
+ * literal in src/.
+ */
+@theme inline {
+  --color-*: initial;
+
+  --color-terrain-grass-light: var(--qc-terrain-grass-light);
+  --color-terrain-grass: var(--qc-terrain-grass);
+  --color-terrain-grass-dark: var(--qc-terrain-grass-dark);
+  --color-terrain-dirt: var(--qc-terrain-dirt);
+  --color-terrain-sand: var(--qc-terrain-sand);
+  --color-terrain-cobble: var(--qc-terrain-cobble);
+  --color-terrain-water: var(--qc-terrain-water);
+  --color-terrain-water-deep: var(--qc-terrain-water-deep);
+
+  --color-structure-wood: var(--qc-structure-wood);
+  --color-structure-wood-dark: var(--qc-structure-wood-dark);
+  --color-structure-stone: var(--qc-structure-stone);
+  --color-structure-stone-dark: var(--qc-structure-stone-dark);
+  --color-structure-roof: var(--qc-structure-roof);
+  --color-structure-thatch: var(--qc-structure-thatch);
+
+  --color-ui-ground: var(--qc-ui-ground);
+  --color-ui-panel: var(--qc-ui-panel);
+  --color-ui-panel-shade: var(--qc-ui-panel-shade);
+  --color-ui-border: var(--qc-ui-border);
+  --color-ui-shadow: var(--qc-ui-shadow);
+  --color-ui-text: var(--qc-ui-text);
+  --color-ui-text-muted: var(--qc-ui-text-muted);
+  --color-ui-text-inverse: var(--qc-ui-text-inverse);
+
+  --color-accent-gold: var(--qc-accent-gold);
+  --color-accent-gold-dark: var(--qc-accent-gold-dark);
+  --color-accent-arcane: var(--qc-accent-arcane);
+  --color-accent-arcane-light: var(--qc-accent-arcane-light);
+
+  --color-rarity-common: var(--qc-rarity-common);
+  --color-rarity-uncommon: var(--qc-rarity-uncommon);
+  --color-rarity-rare: var(--qc-rarity-rare);
+  --color-rarity-epic: var(--qc-rarity-epic);
+  --color-rarity-legendary: var(--qc-rarity-legendary);
+
+  --color-state-success: var(--qc-state-success);
+  --color-state-danger: var(--qc-state-danger);
+  --color-state-locked: var(--qc-state-locked);
+}
+
+html,
+body {
+  background-color: var(--qc-ui-ground);
+}
