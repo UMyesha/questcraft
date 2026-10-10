@@ -163,6 +163,69 @@ One record per source. A source is not used until its record is complete.
 | Compatibility axes (§3) | Satisfied by construction — one pack supplies every category. Per-axis confirmation on the extracted files is recorded at the start of Phase 1. |
 | Storage | Committed under `public/game/` (permitted by CC0) |
 
+### Verification against the real files (2026-09-17)
+
+The pack was downloaded from the documented source and extracted to
+`.asset-source/` (gitignored, local-only — nothing is committed from there
+directly; only the specific files listed below are copied into `public/game/`).
+Inspected with `scripts/inspect-assets.ts`, which decodes PNGs directly.
+
+**Pack contents:** 2,234 files / 104.8 MB, of which 1,915 are PNGs.
+Top level: `Actor/` (1,366), `Audio/` (188), `Backgrounds/` (61), `FX/` (105),
+`Items/` (142), `Ui/` (361), plus `LICENSE.txt`, `README.md`, and `Palette.png`.
+
+**License re-confirmed from the files themselves:** `LICENSE.txt` is the full
+CC0 1.0 Universal text; `README.md` credits Pixel-boy and AAA and states the
+assets may be used in any project including commercial ones, with attribution
+appreciated but not required.
+
+#### Compatibility axes — all six PASS
+
+| Axis | Verdict | Evidence from the actual files |
+|---|---|---|
+| Tile resolution | **PASS** | Tilesets are 16-aligned: `TilesetField` 80×240, `TilesetHouse` 528×368, `TilesetNature` 384×336, `TilesetWater` 448×272, `TilesetRelief` 320×192, `TilesetElement` 256×240. *One caveat, handled:* `TilesetFloor.png` is 352×**417** — its width is 22×16 but its height leaves a 1-pixel remainder (26×16 + 1). It **is** used, for ground and paths: the tile grid is `floor(417/16) = 26` rows and the stray final pixel row falls outside the grid and is never addressed (`tilecount` is pinned to 22×26 = 572 in the map). Flagged here so the odd dimension is not mistaken for a mistake later. |
+| Perspective | **PASS** | One top-down projection across tilesets, characters, and props, with light from the upper-left throughout; no isometric or side-view assets among those selected. |
+| Sprite proportions | **PASS** | All characters are **16×16** frames on a consistent body grid (`SeparateAnim/Walk.png` = 64×64 = 4 frames × 4 directions). 90 characters share the identical sheet layout — the uniformity is the proof. Confirms deviation **D-001**. |
+| Outline convention | **PASS** | A single dark outline `#141b1b` dominates characters *and* environment tiles (top color in `Boy/SpriteSheet.png`, `TilesetNature`, `TilesetHouse`, `TilesetElement`, `FlagRed`). One rule, applied everywhere. |
+| Palette & shading | **PASS** | The pack ships its own `Palette.png` (10×9, **53 distinct colors**), and the tilesets draw from it — e.g. `#74a334`/`#adbc3a` (grass) recur across Field, Nature and Floor; `#a3754e`/`#965340` (wood) across House and Nature. `src/game/palette.ts` is re-sampled from this swatch and a test enforces membership. *Minor:* the Godot GUI theme in `Ui/Theme/Theme Wood` sits slightly off-swatch (`#131b1b`, `#ffad55` vs the tiles' `#141b1b`, `#ffad5d`), so QuestCraft takes its UI colors from `Ui/Dialog` and the swatch instead. |
+| Intended ecosystem | **PASS** | A single pack by one team supplying tiles, characters, monsters, items, UI, fonts, FX, and audio — designed together, shipped together. No second source is involved. |
+
+#### Sprite-sheet and animation conventions
+
+| Convention | Value |
+|---|---|
+| Character frame | 16×16 |
+| `SeparateAnim/Walk.png` | 64×64 — **4 frames across × 4 direction rows** |
+| `SeparateAnim/Idle.png` | 64×16 — one idle pose per direction (not a 4-frame loop) |
+| Other `SeparateAnim` sheets | `Attack`, `Dead`, `Item`, `Jump`, `Special1`, `Special2` (64×16) — unused in Phase 1 |
+| `SpriteSheet.png` | 64×112 — all animations stacked; QuestCraft uses the per-animation `SeparateAnim` files instead, which are unambiguous to slice |
+| `Faceset.png` | 38×38 — portrait, for later dialogue |
+| Animated props | 4-frame 64×16 strips (`Water Ripples/SpriteSheet16x16.png`, `Flag/Flag*16x16.png`) |
+| Fonts | `Ui/Font/font8x8.png` (120×64), `font24x30.png` (360×240), `NormalFont.ttf` — reserved for Phase 4 UI |
+
+**Consequence of the idle convention (documented adaptation):** the pack has no
+multi-frame idle, so QuestCraft's idle state is the walk sheet's first frame for
+the facing direction. No frames are invented, redrawn, or upscaled.
+
+*Misleading filename to know about:* `Backgrounds/Animated/Flower/SpriteSheet16x16.png`
+is actually **20×8**, not a 16×16 grid — excluded from use.
+
+#### Files copied into `public/game/`
+
+Only these are committed. Everything else stays in local `.asset-source/`.
+
+| Source in pack | Destination | Size | Use |
+|---|---|---|---|
+| `Backgrounds/Tilesets/TilesetFloor.png` | `public/game/tilesets/floor.png` | 352×417 | grass ground + dirt paths/plaza |
+| `Backgrounds/Tilesets/TilesetField.png` | `public/game/tilesets/field.png` | 80×240 | field patches (available, unused by the hub map) |
+| `Backgrounds/Tilesets/TilesetHouse.png` | `public/game/tilesets/house.png` | 528×368 | hub buildings |
+| `Backgrounds/Tilesets/TilesetNature.png` | `public/game/tilesets/nature.png` | 384×336 | trees, rocks, bushes |
+| `Backgrounds/Tilesets/TilesetWater.png` | `public/game/tilesets/water.png` | 448×272 | fountain/pond |
+| `Actor/Character/NinjaGreen/SeparateAnim/Walk.png` | `public/game/sprites/player-walk.png` | 64×64 | player |
+| `Actor/Character/Villager/SeparateAnim/Walk.png` | `public/game/sprites/villager-walk.png` | 64×64 | ambient NPC |
+| `Backgrounds/Animated/Water Ripples/SpriteSheet16x16.png` | `public/game/props/water-ripples.png` | 64×16 | fountain ambient animation |
+| `Backgrounds/Animated/Flag/FlagRed16x16.png` | `public/game/props/flag-red.png` | 64×16 | flag ambient animation |
+
 ### Record: QuestCraft placeholders
 
 | Field | Value |

@@ -17,10 +17,12 @@
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "assets:placeholders": "tsx scripts/generate-placeholders.ts",
-    "verify": "npm run typecheck && npm run lint && npm test && npm run build"
+    "verify": "npm run typecheck && npm run lint && npm test && npm run build",
+    "assets:map": "tsx scripts/generate-hub-map.ts"
   },
   "dependencies": {
     "next": "^15.5.25",
+    "phaser": "^3.90.0",
     "react": "^19.3.0",
     "react-dom": "^19.3.0"
   },

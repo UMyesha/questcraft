@@ -56,3 +56,28 @@ html,
 body {
   background-color: var(--qc-ui-ground);
 }
+
+/*
+ * The game stage. The canvas backing store stays 320x180; GameCanvas sets its
+ * CSS size to a whole-number multiple, and `pixelated` keeps the upscale
+ * nearest-neighbour. Never let the browser smooth the world.
+ */
+.qc-stage {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: 100dvh;
+  background-color: var(--qc-ui-ground);
+  touch-action: none;
+}
+
+.qc-stage:focus-visible {
+  outline: 2px solid var(--qc-accent-gold);
+  outline-offset: -2px;
+}
+
+.qc-stage canvas {
+  display: block;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}

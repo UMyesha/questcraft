@@ -14,6 +14,8 @@ Approved departures from the frozen text. Each is owner-approved and dated; the 
 | **D-004** | `next.config.mjs`, not `next.config.ts`. | Phase 0 | `next start` needs the `typescript` package to load a `.ts` config, which the production image does not install; the container crashed on boot. CI now runs the image, not just builds it. |
 | **D-005** | Assets split into committed `public/game/placeholder/` and gitignored `public/game/vendor/`, rather than a single `public/game/tilesets/`. | Phase 0 | Separates always-shippable placeholders from any future restricted raw assets. |
 | **D-006** | Lint rules are stricter than written: the palette check also bans `0x` colors and `rgb()/hsl()/oklch()`; the purity rule also bans `@/app`, `@/server`, `@/game`, `@/components`, `@/ai`. | Phase 0 | Same intent, wider coverage. |
+| **D-007** | `window.__questcraft` debug handle is exposed in all builds, not gated behind `NEXT_PUBLIC_E2E` as §S describes. | Phase 1 | E2E runs against an ordinary production build and needs the handle to assert player position, collision, and camera snapping — assertions a canvas screenshot cannot make. **Phase 9 must gate and tree-shake it** as originally planned. |
+| **D-008** | Phaser scenes use `import * as Phaser from "phaser"`, not a default import. | Phase 1 | Phaser 3 has no ESM default export; the bundler warned `'phaser' does not contain a default export`, which would have left `Phaser` undefined at runtime while still building successfully. |
 
 ## Context
 

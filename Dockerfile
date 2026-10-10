@@ -9,7 +9,11 @@ ENV NEXT_TELEMETRY_DISABLED=1
 
 FROM base AS deps
 COPY package.json package-lock.json ./
-RUN npm ci
+# package-lock.json is generated on Linux (see docs: `npm install
+# --package-lock-only` inside node:24-alpine) so that `npm ci` resolves the same
+# tree here and in CI. Optional deps are installed: Tailwind's native oxide
+# binary is optional and the build needs it.
+RUN npm ci --no-audit --no-fund
 
 FROM base AS builder
 COPY --from=deps /app/node_modules ./node_modules
@@ -18,7 +22,7 @@ RUN npm run build
 
 FROM base AS prod-deps
 COPY package.json package-lock.json ./
-RUN npm ci --omit=dev
+RUN npm ci --omit=dev --no-audit --no-fund
 
 FROM base AS runner
 ENV NODE_ENV=production

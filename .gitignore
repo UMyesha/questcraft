@@ -22,6 +22,8 @@ blob-report/
 .DS_Store
 npm-debug.log*
 
+.asset-source/
+
 # Restricted third-party game assets. NEVER commit these, and never place them
 # in a public release, archive, or CI artifact. Remove this rule only if
 # docs/art-direction.md records that the license explicitly permits public

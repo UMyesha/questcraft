@@ -28,7 +28,10 @@ npm run dev                  # http://localhost:3000
 npm run verify               # typecheck → lint → unit tests → production build
 npm run test:e2e             # after `npm run build`; first run `npx playwright install chromium`
 npm run assets:placeholders  # regenerate CI placeholder images
+npm run assets:map           # regenerate the Guild Town map (public/game/maps/hub.tmj)
 ```
+
+Visit `/play` for the Guild Town hub: walk with **WASD** or the **arrow keys**.
 
 ## License
 
