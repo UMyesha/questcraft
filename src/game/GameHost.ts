@@ -16,6 +16,8 @@
  * dedicated test.
  */
 
+import { clearDebugHandle, exposeDebugHandle } from "./debugHandle";
+
 export interface HostedGame {
   destroy(removeCanvas: boolean, noReturn?: boolean): void;
   readonly canvas?: HTMLCanvasElement | null;
@@ -23,7 +25,7 @@ export interface HostedGame {
 
 declare global {
   interface Window {
-    /** Debug/E2E handle on the running game. Phase 9 builds its test API on this. */
+    /** Debug/E2E handle, installed only in builds made with NEXT_PUBLIC_E2E=1 (D-007). */
     __questcraft?: { game: HostedGame };
   }
 }
@@ -94,7 +96,8 @@ export class GameHost {
       return;
     }
     this.game = game;
-    if (typeof window !== "undefined") window.__questcraft = { game };
+    // Gated on NEXT_PUBLIC_E2E (D-007): ordinary builds never expose it.
+    if (typeof window !== "undefined") exposeDebugHandle(window, game);
   }
 
   private destroyNow(): void {
@@ -102,7 +105,7 @@ export class GameHost {
     this.initPromise = null;
     this.game?.destroy(true);
     this.game = null;
-    if (typeof window !== "undefined") delete window.__questcraft;
+    if (typeof window !== "undefined") clearDebugHandle(window);
   }
 
   private reparent(parent: HTMLElement): void {

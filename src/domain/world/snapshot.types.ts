@@ -1,0 +1,113 @@
+/**
+ * The wire contract between the engine and the client.
+ *
+ * A `WorldSnapshot` is everything the UI needs to draw the world; a `WorldPatch`
+ * is everything that changed after one server-side mutation. Both are plain
+ * serialisable data — arrays, not Maps — because they cross a network boundary.
+ *
+ * Every patch field is ABSOLUTE, never a delta ("total XP is now 420", not
+ * "+120"). That is what makes `applyWorldPatch` idempotent: replaying a patch
+ * cannot double-count.
+ */
+import type { Availability } from "../quests/availability";
+import type { QuestDisplayState } from "../quests/view";
+import type { CampaignStatus, QuestProgressStatus } from "../types";
+import type { SkillRank } from "../xp/mastery";
+
+export interface CharacterSnapshot {
+  readonly id: string;
+  readonly name: string;
+  readonly level: number;
+  readonly totalXp: number;
+  /** A selection, not a quest state. */
+  readonly trackedQuestId: string | null;
+}
+
+export interface CampaignSnapshot {
+  readonly id: string;
+  readonly title: string;
+  readonly status: CampaignStatus;
+}
+
+export interface QuestSnapshot {
+  readonly questId: string;
+  readonly title: string;
+  readonly progress: QuestProgressStatus | null;
+  readonly availability: Availability;
+  readonly displayState: QuestDisplayState;
+}
+
+export interface MasterySnapshot {
+  readonly skillId: string;
+  readonly xp: number;
+  readonly rank: SkillRank;
+}
+
+export interface WorldSnapshot {
+  readonly character: CharacterSnapshot;
+  readonly campaign: CampaignSnapshot | null;
+  readonly quests: readonly QuestSnapshot[];
+  readonly mastery: readonly MasterySnapshot[];
+  readonly unlockedRegionIds: readonly string[];
+  readonly unlockedSkillIds: readonly string[];
+}
+
+export interface MasteryPatchEntry {
+  readonly skillId: string;
+  readonly xp: number;
+  readonly rank: SkillRank;
+  readonly rankChanged: boolean;
+}
+
+export interface QuestPatchEntry {
+  readonly questId: string;
+  readonly progress: QuestProgressStatus | null;
+  readonly availability: Availability;
+}
+
+export interface WorldPatch {
+  readonly characterId: string;
+  readonly xp: { readonly gained: number; readonly total: number };
+  readonly level: { readonly before: number; readonly after: number };
+  readonly mastery: readonly MasteryPatchEntry[];
+  readonly quests: readonly QuestPatchEntry[];
+  readonly regionsUnlocked: readonly string[];
+  readonly skillsUnlocked: readonly string[];
+  /** Omitted when unchanged; null clears the selection. */
+  readonly trackedQuestId?: string | null;
+  readonly campaignCompleted: boolean;
+  /** True when this patch is a replay — apply the state, suppress the celebration. */
+  readonly idempotent: boolean;
+}
+
+/** A patch that changes nothing, for services that must still return one. */
+export function emptyPatch(characterId: string, level: number, totalXp: number): WorldPatch {
+  return {
+    characterId,
+    xp: { gained: 0, total: totalXp },
+    level: { before: level, after: level },
+    mastery: [],
+    quests: [],
+    regionsUnlocked: [],
+    skillsUnlocked: [],
+    campaignCompleted: false,
+    idempotent: true,
+  };
+}
+
+export function levelUpIn(patch: WorldPatch): boolean {
+  return patch.level.after > patch.level.before;
+}
+
+/** Whether anything in this patch is worth celebrating on screen. */
+export function hasCelebration(patch: WorldPatch): boolean {
+  if (patch.idempotent) return false;
+  return (
+    patch.xp.gained > 0 ||
+    levelUpIn(patch) ||
+    patch.regionsUnlocked.length > 0 ||
+    patch.skillsUnlocked.length > 0 ||
+    patch.mastery.some((entry) => entry.rankChanged) ||
+    patch.campaignCompleted
+  );
+}

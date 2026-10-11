@@ -19,9 +19,11 @@ export default defineConfig({
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: {
-    command: `npm run start -- --port ${PORT}`,
+    // Build WITH the E2E flag: NEXT_PUBLIC_E2E is inlined at build time, so
+    // `next start` cannot add the window.__questcraft handle afterwards (D-007).
+    command: `npm run build:e2e && npm run start -- --port ${PORT}`,
     url: `http://127.0.0.1:${PORT}`,
     reuseExistingServer: !process.env.CI,
-    timeout: 120_000,
+    timeout: 240_000,
   },
 });

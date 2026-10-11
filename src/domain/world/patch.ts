@@ -1,0 +1,95 @@
+/**
+ * Applying a WorldPatch to a WorldSnapshot — pure and idempotent.
+ *
+ * Idempotency is structural rather than defensive: every field is absolute and
+ * every list merge is a set union, so applying the same patch twice produces a
+ * byte-identical snapshot. That matters because a replayed quest completion
+ * returns the same patch, and the client must not double-count it.
+ *
+ * The input snapshot is never mutated.
+ */
+import { err, ok, type Result } from "../result";
+import { displayStateFor } from "../quests/view";
+import type {
+  MasterySnapshot,
+  QuestSnapshot,
+  WorldPatch,
+  WorldSnapshot,
+} from "./snapshot.types";
+
+export type WorldPatchError = "E_PATCH_CHARACTER_MISMATCH";
+
+function mergeIds(existing: readonly string[], added: readonly string[]): string[] {
+  const seen = new Set(existing);
+  const merged = [...existing];
+  for (const id of added) {
+    if (seen.has(id)) continue;
+    seen.add(id);
+    merged.push(id);
+  }
+  return merged;
+}
+
+function mergeQuests(
+  existing: readonly QuestSnapshot[],
+  patch: WorldPatch,
+): QuestSnapshot[] {
+  if (patch.quests.length === 0) return [...existing];
+  const updates = new Map(patch.quests.map((entry) => [entry.questId, entry]));
+  // Quests absent from the snapshot are ignored: the snapshot is authoritative
+  // about which quests exist, and a patch naming an unknown one means the client
+  // is stale and should refetch rather than invent a quest with no title.
+  return existing.map((quest) => {
+    const update = updates.get(quest.questId);
+    if (!update) return quest;
+    return {
+      ...quest,
+      progress: update.progress,
+      availability: update.availability,
+      displayState: displayStateFor(update.progress, update.availability),
+    };
+  });
+}
+
+function mergeMastery(
+  existing: readonly MasterySnapshot[],
+  patch: WorldPatch,
+): MasterySnapshot[] {
+  if (patch.mastery.length === 0) return [...existing];
+  const updates = new Map(patch.mastery.map((entry) => [entry.skillId, entry]));
+  const merged = existing.map((mastery) => {
+    const update = updates.get(mastery.skillId);
+    return update ? { skillId: mastery.skillId, xp: update.xp, rank: update.rank } : mastery;
+  });
+  const known = new Set(existing.map((mastery) => mastery.skillId));
+  for (const entry of patch.mastery) {
+    if (known.has(entry.skillId)) continue;
+    merged.push({ skillId: entry.skillId, xp: entry.xp, rank: entry.rank });
+  }
+  return merged;
+}
+
+export function applyWorldPatch(
+  snapshot: WorldSnapshot,
+  patch: WorldPatch,
+): Result<WorldSnapshot, WorldPatchError> {
+  if (snapshot.character.id !== patch.characterId) return err("E_PATCH_CHARACTER_MISMATCH");
+
+  return ok({
+    character: {
+      ...snapshot.character,
+      level: patch.level.after,
+      totalXp: patch.xp.total,
+      trackedQuestId:
+        patch.trackedQuestId === undefined ? snapshot.character.trackedQuestId : patch.trackedQuestId,
+    },
+    campaign:
+      snapshot.campaign && patch.campaignCompleted
+        ? { ...snapshot.campaign, status: "COMPLETED" as const }
+        : snapshot.campaign,
+    quests: mergeQuests(snapshot.quests, patch),
+    mastery: mergeMastery(snapshot.mastery, patch),
+    unlockedRegionIds: mergeIds(snapshot.unlockedRegionIds, patch.regionsUnlocked),
+    unlockedSkillIds: mergeIds(snapshot.unlockedSkillIds, patch.skillsUnlocked),
+  });
+}

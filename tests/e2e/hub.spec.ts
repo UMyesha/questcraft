@@ -82,6 +82,22 @@ test.describe("Guild Town", () => {
     expect(size.width / BASE_WIDTH).toBe(size.height / BASE_HEIGHT);
   });
 
+  test("exposes the debug handle because this is an E2E build (D-007)", async ({ page }) => {
+    await page.goto("/play");
+    await expect(page.locator("canvas")).toHaveCount(1);
+
+    // Playwright's webServer builds with NEXT_PUBLIC_E2E=1. An ordinary build
+    // compiles the gate away entirely — src/game/debugHandle.test.ts covers that
+    // direction, which cannot be observed from inside this build.
+    await expect
+      .poll(
+        async () =>
+          page.evaluate(() => typeof (window as unknown as { __questcraft?: unknown }).__questcraft),
+        { timeout: 30_000 },
+      )
+      .toBe("object");
+  });
+
   test("reaches the Hub scene with the player spawned on the map", async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));

@@ -27,7 +27,8 @@ jobs:
       - run: npm run typecheck
       # ESLint (incl. the src/domain purity rule) + the palette raw-color check
       - run: npm run lint
-      - run: npm test
+      # Runs every test, and gates src/domain at 95% coverage.
+      - run: npm run test:coverage
       - run: npm run build
 
   docker:

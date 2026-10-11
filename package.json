@@ -18,7 +18,9 @@
     "test:e2e": "playwright test",
     "assets:placeholders": "tsx scripts/generate-placeholders.ts",
     "verify": "npm run typecheck && npm run lint && npm test && npm run build",
-    "assets:map": "tsx scripts/generate-hub-map.ts"
+    "assets:map": "tsx scripts/generate-hub-map.ts",
+    "build:e2e": "tsx scripts/with-env.ts NEXT_PUBLIC_E2E=1 next build",
+    "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
     "next": "^15.5.25",
@@ -33,6 +35,7 @@
     "@types/node": "^24.13.4",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
+    "@vitest/coverage-v8": "^5.0.1",
     "eslint": "^9.39.5",
     "eslint-config-next": "^15.5.25",
     "tailwindcss": "^4.3.3",
