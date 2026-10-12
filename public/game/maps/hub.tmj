@@ -3925,7 +3925,128 @@
    "draworder": "topdown",
    "id": 6,
    "name": "interactables",
-   "objects": [],
+   "objects": [
+    {
+     "id": 30,
+     "name": "quest_board",
+     "type": "interactable",
+     "x": 264,
+     "y": 216,
+     "width": 0,
+     "height": 0,
+     "rotation": 0,
+     "visible": true,
+     "point": true,
+     "properties": [
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "QUEST_BOARD"
+      },
+      {
+       "name": "promptText",
+       "type": "string",
+       "value": "Read the Quest Board"
+      }
+     ]
+    },
+    {
+     "id": 31,
+     "name": "guild_master",
+     "type": "interactable",
+     "x": 136,
+     "y": 120,
+     "width": 0,
+     "height": 0,
+     "rotation": 0,
+     "visible": true,
+     "point": true,
+     "properties": [
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "GUILD_MASTER"
+      },
+      {
+       "name": "promptText",
+       "type": "string",
+       "value": "Speak to the Guild Master"
+      }
+     ]
+    },
+    {
+     "id": 32,
+     "name": "academy_door",
+     "type": "interactable",
+     "x": 328,
+     "y": 104,
+     "width": 0,
+     "height": 0,
+     "rotation": 0,
+     "visible": true,
+     "point": true,
+     "properties": [
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "ACADEMY_DOOR"
+      },
+      {
+       "name": "promptText",
+       "type": "string",
+       "value": "Enter the Academy"
+      }
+     ]
+    },
+    {
+     "id": 33,
+     "name": "workshop_door",
+     "type": "interactable",
+     "x": 504,
+     "y": 120,
+     "width": 0,
+     "height": 0,
+     "rotation": 0,
+     "visible": true,
+     "point": true,
+     "properties": [
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "WORKSHOP_DOOR"
+      },
+      {
+       "name": "promptText",
+       "type": "string",
+       "value": "Enter the Workshop"
+      }
+     ]
+    },
+    {
+     "id": 34,
+     "name": "character_mirror",
+     "type": "interactable",
+     "x": 168,
+     "y": 392,
+     "width": 0,
+     "height": 0,
+     "rotation": 0,
+     "visible": true,
+     "point": true,
+     "properties": [
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "CHARACTER_MIRROR"
+      },
+      {
+       "name": "promptText",
+       "type": "string",
+       "value": "Look into the Mirror"
+      }
+     ]
+    }
+   ],
    "opacity": 1,
    "type": "objectgroup",
    "visible": true,
@@ -4018,7 +4139,7 @@
   }
  ],
  "nextlayerid": 8,
- "nextobjectid": 30,
+ "nextobjectid": 35,
  "orientation": "orthogonal",
  "renderorder": "right-down",
  "tiledversion": "1.11.0",

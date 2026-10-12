@@ -81,3 +81,178 @@ body {
   image-rendering: pixelated;
   image-rendering: crisp-edges;
 }
+
+/* The pack's own UI face, so DOM overlays belong to the same family as the
+   tiles. In-canvas text uses the 8x8 bitmap font instead. */
+@font-face {
+  font-family: "QuestCraft Pixel";
+  src: url("/game/fonts/normal-font.ttf") format("truetype");
+  font-display: swap;
+}
+
+.qc-pixel {
+  font-family: "QuestCraft Pixel", ui-monospace, monospace;
+  -webkit-font-smoothing: none;
+  font-smooth: never;
+  letter-spacing: 0.02em;
+}
+
+/* ── Read-only overlays ─────────────────────────────────────────────────── */
+
+.qc-overlay {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background-color: color-mix(in srgb, var(--qc-ui-shadow) 78%, transparent);
+  z-index: 10;
+}
+
+.qc-overlay__panel {
+  width: min(36rem, 100%);
+  max-height: min(80dvh, 40rem);
+  display: flex;
+  flex-direction: column;
+  background-color: var(--qc-ui-panel);
+  color: var(--qc-ui-text);
+  border: 4px solid var(--qc-ui-border);
+  box-shadow: 6px 6px 0 0 var(--qc-ui-shadow);
+}
+
+.qc-overlay__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem 1rem;
+  border-bottom: 3px solid var(--qc-ui-border);
+  background-color: var(--qc-ui-panel-shade);
+}
+
+.qc-overlay__title {
+  font-size: 1rem;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+}
+
+.qc-overlay__close {
+  border: 2px solid var(--qc-ui-border);
+  background-color: var(--qc-accent-gold);
+  color: var(--qc-ui-text);
+  padding: 0.15rem 0.5rem;
+  font: inherit;
+  font-size: 0.7rem;
+  letter-spacing: 0.1em;
+  cursor: pointer;
+}
+
+.qc-overlay__close:focus-visible {
+  outline: 2px solid var(--qc-accent-arcane);
+  outline-offset: 2px;
+}
+
+.qc-overlay__body {
+  overflow-y: auto;
+  padding: 1rem;
+  font-size: 0.8rem;
+  line-height: 1.6;
+}
+
+.qc-overlay__footer {
+  padding: 0.4rem 1rem;
+  border-top: 3px solid var(--qc-ui-border);
+  background-color: var(--qc-ui-panel-shade);
+  color: var(--qc-ui-text-muted);
+  font-size: 0.65rem;
+  letter-spacing: 0.1em;
+}
+
+.qc-region + .qc-region {
+  margin-top: 1rem;
+}
+
+.qc-region__title,
+.qc-subhead {
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  border-bottom: 2px solid var(--qc-ui-panel-shade);
+  margin-bottom: 0.4rem;
+}
+
+.qc-region__locked,
+.qc-dim {
+  color: var(--qc-ui-text-muted);
+}
+
+.qc-quest-list,
+.qc-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.qc-quest__line,
+.qc-list__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.qc-quest__reasons {
+  margin-left: 0.75rem;
+  color: var(--qc-ui-text-muted);
+  font-size: 0.72rem;
+}
+
+.qc-badge {
+  border: 2px solid var(--qc-ui-border);
+  padding: 0 0.35rem;
+  font-size: 0.65rem;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+
+.qc-badge--sealed {
+  background-color: var(--qc-state-locked);
+  color: var(--qc-ui-text-inverse);
+}
+.qc-badge--ready {
+  background-color: var(--qc-accent-gold);
+}
+.qc-badge--accepted {
+  background-color: var(--qc-rarity-rare);
+  color: var(--qc-ui-text-inverse);
+}
+.qc-badge--cleared {
+  background-color: var(--qc-state-success);
+  color: var(--qc-ui-text-inverse);
+}
+.qc-badge--forsaken {
+  background-color: var(--qc-ui-panel-shade);
+  color: var(--qc-ui-text-muted);
+}
+.qc-badge--rank {
+  background-color: var(--qc-accent-arcane-light);
+}
+
+.qc-stats {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.2rem 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.qc-stats dt {
+  color: var(--qc-ui-text-muted);
+  text-transform: uppercase;
+  font-size: 0.65rem;
+  letter-spacing: 0.08em;
+  align-self: center;
+}
+
+.qc-empty {
+  color: var(--qc-ui-text-muted);
+}

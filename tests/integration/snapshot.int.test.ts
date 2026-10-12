@@ -33,6 +33,8 @@ describe("buildWorldSnapshot", () => {
       "character",
       "mastery",
       "quests",
+      "regions",
+      "skills",
       "unlockedRegionIds",
       "unlockedSkillIds",
     ]);
@@ -121,6 +123,27 @@ describe("buildWorldSnapshot", () => {
     const snapshot = await buildWorldSnapshot(userId);
     expect(snapshot?.mastery).toEqual([{ skillId: campaign.skillId, xp: 950, rank: rankFromXp(950) }]);
     expect(snapshot?.unlockedSkillIds).toEqual([campaign.skillId]);
+  });
+
+  it("names regions and skills so overlays never render raw ids", async () => {
+    const { userId, campaign } = await world();
+    const snapshot = await buildWorldSnapshot(userId);
+
+    expect(snapshot?.regions).toEqual([
+      { id: expect.any(String), title: "Starting Meadow", orderIndex: 0, unlocked: true },
+    ]);
+    expect(snapshot?.skills).toEqual([
+      { id: campaign.skillId, name: "Focus", tier: 0, unlocked: true },
+    ]);
+  });
+
+  it("labels boss trials and the region each quest belongs to", async () => {
+    const { userId } = await world();
+    const snapshot = await buildWorldSnapshot(userId);
+
+    expect(snapshot?.quests.every((quest) => quest.kind === "STANDARD")).toBe(true);
+    const regionIds = new Set(snapshot?.regions.map((region) => region.id));
+    expect(snapshot?.quests.every((quest) => regionIds.has(quest.regionId))).toBe(true);
   });
 
   it("includes the persisted hub position", async () => {

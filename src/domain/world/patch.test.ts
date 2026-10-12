@@ -13,8 +13,16 @@ const snapshot = (): WorldSnapshot => ({
   character: { id: "c1", name: "Hero", level: 2, totalXp: 150, trackedQuestId: "q1", hubTileX: 20, hubTileY: 18 },
   campaign: { id: "camp1", title: "The Python Path", status: "ACTIVE" },
   quests: [
-    { questId: "q1", title: "Variables & Types", progress: "IN_PROGRESS", availability: AVAILABLE, displayState: "ACCEPTED" },
-    { questId: "q2", title: "Loops", progress: null, availability: LOCKED, displayState: "SEALED" },
+    { questId: "q1", title: "Variables & Types", kind: "STANDARD", regionId: "r1", progress: "IN_PROGRESS", availability: AVAILABLE, displayState: "ACCEPTED" },
+    { questId: "q2", title: "Loops", kind: "BOSS", regionId: "r1", progress: null, availability: LOCKED, displayState: "SEALED" },
+  ],
+  regions: [
+    { id: "r1", title: "Forgotten Syntax", orderIndex: 0, unlocked: true },
+    { id: "r2", title: "Data Caverns", orderIndex: 1, unlocked: false },
+  ],
+  skills: [
+    { id: "python", name: "Serpent Syntax", tier: 0, unlocked: true },
+    { id: "async", name: "Flow Weaving", tier: 1, unlocked: false },
   ],
   mastery: [{ skillId: "python", xp: 60, rank: "NOVICE" }],
   unlockedRegionIds: ["r1"],
@@ -121,6 +129,29 @@ describe("idempotency", () => {
   it("is idempotent for campaign completion", () => {
     const first = unwrap(applyWorldPatch(snapshot(), patch({ campaignCompleted: true })));
     expect(unwrap(applyWorldPatch(first, patch({ campaignCompleted: true })))).toEqual(first);
+  });
+
+  it("marks a region unlocked when the patch unlocks it", () => {
+    const next = unwrap(applyWorldPatch(snapshot(), patch({ regionsUnlocked: ["r2"] })));
+    expect(next.regions.map((region) => region.unlocked)).toEqual([true, true]);
+  });
+
+  it("marks a skill unlocked when the patch unlocks it", () => {
+    const next = unwrap(applyWorldPatch(snapshot(), patch({ skillsUnlocked: ["async"] })));
+    expect(next.skills.find((skill) => skill.id === "async")?.unlocked).toBe(true);
+  });
+
+  it("leaves regions and skills alone when the patch unlocks nothing", () => {
+    const base = snapshot();
+    const next = unwrap(applyWorldPatch(base, patch({ regionsUnlocked: [], skillsUnlocked: [] })));
+    expect(next.regions).toEqual(base.regions);
+    expect(next.skills).toEqual(base.skills);
+  });
+
+  it("keeps unlocking monotonic, so replaying a patch changes nothing", () => {
+    const first = unwrap(applyWorldPatch(snapshot(), patch({ regionsUnlocked: ["r2"], skillsUnlocked: ["async"] })));
+    const second = unwrap(applyWorldPatch(first, patch({ regionsUnlocked: ["r2"], skillsUnlocked: ["async"] })));
+    expect(second).toEqual(first);
   });
 
   it("preserves the hub position, which no patch carries", () => {

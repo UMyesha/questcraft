@@ -11,7 +11,7 @@
  */
 import type { Availability } from "../quests/availability";
 import type { QuestDisplayState } from "../quests/view";
-import type { CampaignStatus, QuestProgressStatus } from "../types";
+import type { CampaignStatus, QuestKind, QuestProgressStatus } from "../types";
 import type { SkillRank } from "../xp/mastery";
 
 export interface CharacterSnapshot {
@@ -35,9 +35,27 @@ export interface CampaignSnapshot {
 export interface QuestSnapshot {
   readonly questId: string;
   readonly title: string;
+  /** BOSS marks a milestone trial; the Workshop lists these. */
+  readonly kind: QuestKind;
+  readonly regionId: string;
   readonly progress: QuestProgressStatus | null;
   readonly availability: Availability;
   readonly displayState: QuestDisplayState;
+}
+
+export interface RegionSnapshot {
+  readonly id: string;
+  readonly title: string;
+  readonly orderIndex: number;
+  /** Projection of the domain's availability across the region's quests. */
+  readonly unlocked: boolean;
+}
+
+export interface SkillSnapshot {
+  readonly id: string;
+  readonly name: string;
+  readonly tier: number;
+  readonly unlocked: boolean;
 }
 
 export interface MasterySnapshot {
@@ -50,6 +68,8 @@ export interface WorldSnapshot {
   readonly character: CharacterSnapshot;
   readonly campaign: CampaignSnapshot | null;
   readonly quests: readonly QuestSnapshot[];
+  readonly regions: readonly RegionSnapshot[];
+  readonly skills: readonly SkillSnapshot[];
   readonly mastery: readonly MasterySnapshot[];
   readonly unlockedRegionIds: readonly string[];
   readonly unlockedSkillIds: readonly string[];

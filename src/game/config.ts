@@ -4,6 +4,7 @@ import { BASE_HEIGHT, BASE_WIDTH } from "./resolution";
 import { BootScene } from "./scenes/BootScene";
 import { HubScene } from "./scenes/HubScene";
 import { PreloadScene } from "./scenes/PreloadScene";
+import { UIScene } from "./scenes/UIScene";
 
 /**
  * Phaser configuration implementing the pixel-perfect contract (docs/PLAN.md §E).
@@ -48,6 +49,7 @@ export function createGameConfig(
       keyboard: { target: parent },
       gamepad: false,
     },
-    scene: [BootScene, PreloadScene, HubScene],
+    // UIScene is launched in parallel by the world scene, not started in sequence.
+    scene: [BootScene, PreloadScene, HubScene, UIScene],
   };
 }

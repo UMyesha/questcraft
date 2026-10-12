@@ -71,11 +71,13 @@ export async function buildWorldSnapshot(userId: string): Promise<WorldSnapshot 
       id: true,
       title: true,
       status: true,
-      skills: { select: { id: true }, orderBy: { key: "asc" } },
+      skills: { select: { id: true, name: true, tier: true }, orderBy: [{ tier: "asc" }, { key: "asc" }] },
       regions: {
         orderBy: { orderIndex: "asc" },
         select: {
           id: true,
+          title: true,
+          orderIndex: true,
           chains: {
             orderBy: { orderIndex: "asc" },
             select: {
@@ -85,6 +87,7 @@ export async function buildWorldSnapshot(userId: string): Promise<WorldSnapshot 
                   id: true,
                   key: true,
                   title: true,
+                  kind: true,
                   prereqGroups: {
                     select: {
                       id: true,
@@ -139,12 +142,14 @@ export async function buildWorldSnapshot(userId: string): Promise<WorldSnapshot 
     questTitles,
   });
 
-  const quests: QuestSnapshot[] = questRows.map(({ quest }) => {
+  const quests: QuestSnapshot[] = questRows.map(({ regionId, quest }) => {
     const availability = availabilityById.get(quest.id) ?? { kind: "AVAILABLE" as const };
     const progress = progressByQuestId.get(quest.id) ?? null;
     return {
       questId: quest.id,
       title: quest.title,
+      kind: quest.kind,
+      regionId,
       progress,
       availability,
       displayState: displayStateFor(progress, availability),
@@ -159,18 +164,29 @@ export async function buildWorldSnapshot(userId: string): Promise<WorldSnapshot 
 
   // Projections of the domain's availability, not new rules: a region is
   // reachable once any of its quests is available or has been touched.
-  const unlockedRegionIds = (campaign?.regions ?? [])
-    .filter((region) =>
-      region.chains.some((chain) =>
-        chain.quests.some(
-          (quest) =>
-            availabilityById.get(quest.id)?.kind === "AVAILABLE" || progressByQuestId.has(quest.id),
-        ),
+  const regions = (campaign?.regions ?? []).map((region) => ({
+    id: region.id,
+    title: region.title,
+    orderIndex: region.orderIndex,
+    unlocked: region.chains.some((chain) =>
+      chain.quests.some(
+        (quest) =>
+          availabilityById.get(quest.id)?.kind === "AVAILABLE" || progressByQuestId.has(quest.id),
       ),
-    )
-    .map((region) => region.id);
+    ),
+  }));
+  const unlockedRegionIds = regions.filter((region) => region.unlocked).map((region) => region.id);
 
-  const unlockedSkillIds = masteryRows.map((row) => row.skillId);
+  // A skill is visible once the character has trained it, and the first tier is
+  // visible from the start so the Academy is never an empty room.
+  const trainedSkillIds = new Set(masteryRows.map((row) => row.skillId));
+  const skills = (campaign?.skills ?? []).map((skill) => ({
+    id: skill.id,
+    name: skill.name,
+    tier: skill.tier,
+    unlocked: trainedSkillIds.has(skill.id) || skill.tier === 0,
+  }));
+  const unlockedSkillIds = skills.filter((skill) => skill.unlocked).map((skill) => skill.id);
 
   return {
     character: {
@@ -187,6 +203,8 @@ export async function buildWorldSnapshot(userId: string): Promise<WorldSnapshot 
       ? { id: campaign.id, title: campaign.title, status: campaign.status }
       : null,
     quests,
+    regions,
+    skills,
     mastery,
     unlockedRegionIds,
     unlockedSkillIds,

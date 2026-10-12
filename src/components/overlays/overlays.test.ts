@@ -1,0 +1,254 @@
+import { createElement, type ReactElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import type { Availability } from "@/domain/quests/availability";
+import type { WorldSnapshot } from "@/domain/world/snapshot.types";
+import { INTERACTABLE_KINDS } from "@/game/bridge/types";
+import { OVERLAY_TITLES, OverlayBody } from "./OverlayBody";
+import { QuestLogPanel } from "./QuestLogPanel";
+import {
+  BossTrialsPanel,
+  CampaignStatusPanel,
+  CharacterSheetPanel,
+  RegionMapPanel,
+  SkillsPanel,
+} from "./panels";
+
+/**
+ * Overlays render to static markup — no browser, no RTL, no JSX transform.
+ * They are pure functions of the server-built snapshot, which is exactly what
+ * makes that possible.
+ */
+const AVAILABLE: Availability = { kind: "AVAILABLE" };
+const LOCKED: Availability = {
+  kind: "LOCKED",
+  unmet: [{ kind: "QUEST", questId: "q1", title: "Variables & Types" }],
+};
+
+const snapshot: WorldSnapshot = {
+  character: { id: "c1", name: "Nin", level: 3, totalXp: 450, trackedQuestId: "q2", hubTileX: 20, hubTileY: 18 },
+  campaign: { id: "camp1", title: "The Python Path", status: "ACTIVE" },
+  quests: [
+    { questId: "q1", title: "Variables & Types", kind: "STANDARD", regionId: "r1", progress: "COMPLETED", availability: AVAILABLE, displayState: "CLEARED" },
+    { questId: "q2", title: "Loops", kind: "STANDARD", regionId: "r1", progress: "IN_PROGRESS", availability: AVAILABLE, displayState: "ACCEPTED" },
+    { questId: "q3", title: "Build a CLI Adventure", kind: "BOSS", regionId: "r1", progress: null, availability: LOCKED, displayState: "SEALED" },
+    { questId: "q4", title: "Lists", kind: "STANDARD", regionId: "r2", progress: null, availability: AVAILABLE, displayState: "READY" },
+    { questId: "q5", title: "Abandoned Road", kind: "STANDARD", regionId: "r2", progress: "ABANDONED", availability: AVAILABLE, displayState: "FORSAKEN" },
+  ],
+  regions: [
+    { id: "r1", title: "Forgotten Syntax", orderIndex: 0, unlocked: true },
+    { id: "r2", title: "Data Caverns", orderIndex: 1, unlocked: false },
+  ],
+  skills: [
+    { id: "s1", name: "Serpent Syntax", tier: 0, unlocked: true },
+    { id: "s2", name: "Vessel Lore", tier: 1, unlocked: false },
+  ],
+  mastery: [{ skillId: "s1", xp: 950, rank: "ADEPT" }],
+  unlockedRegionIds: ["r1"],
+  unlockedSkillIds: ["s1"],
+};
+
+const render = (element: ReactElement): string => renderToStaticMarkup(element);
+
+describe("QuestLogPanel", () => {
+  const markup = render(
+    createElement(QuestLogPanel, { quests: snapshot.quests, regions: snapshot.regions }),
+  );
+
+  it("shows the real campaign's quests, grouped by region", () => {
+    expect(markup).toContain("Forgotten Syntax");
+    expect(markup).toContain("Data Caverns");
+    expect(markup).toContain("Variables &amp; Types");
+    expect(markup).toContain("Lists");
+  });
+
+  it("uses the in-world vocabulary for every state", () => {
+    for (const state of ["SEALED", "READY", "ACCEPTED", "CLEARED", "FORSAKEN"]) {
+      expect(markup, state).toContain(`data-state="${state}"`);
+    }
+    // Never the word "task".
+    expect(markup.toLowerCase()).not.toContain("task");
+  });
+
+  it("shows the domain's readable reason on a sealed quest", () => {
+    // Not recomputed in React: this string comes from describeAvailability.
+    expect(markup).toContain("Complete “Variables &amp; Types”");
+  });
+
+  it("marks boss quests as trials", () => {
+    expect(markup).toContain("TRIAL: ");
+  });
+
+  it("offers no mutation controls in Phase 4", () => {
+    expect(markup).not.toContain("<button");
+  });
+
+  it("handles a world with no campaign", () => {
+    expect(render(createElement(QuestLogPanel, { quests: [], regions: [] }))).toContain("Guild Master");
+  });
+});
+
+describe("CharacterSheetPanel", () => {
+  const markup = render(
+    createElement(CharacterSheetPanel, {
+      character: snapshot.character,
+      mastery: snapshot.mastery,
+      skills: snapshot.skills,
+      quests: snapshot.quests,
+    }),
+  );
+
+  it("shows identity and progression from the snapshot", () => {
+    expect(markup).toContain("Nin");
+    expect(markup).toContain("450 XP");
+  });
+
+  it("takes the level from the domain curve, not from a hand-rolled sum", () => {
+    expect(markup).toContain('data-testid="character-level">3<');
+  });
+
+  it("names mastered skills and their rank", () => {
+    expect(markup).toContain("Serpent Syntax");
+    expect(markup).toContain("ADEPT");
+  });
+
+  it("names the tracked quest", () => {
+    expect(markup).toContain("Loops");
+  });
+
+  it("says so plainly when nothing has been practised", () => {
+    const empty = render(
+      createElement(CharacterSheetPanel, {
+        character: snapshot.character,
+        mastery: [],
+        skills: [],
+        quests: [],
+      }),
+    );
+    expect(empty).toContain("No skill has been practised yet.");
+  });
+});
+
+describe("CampaignStatusPanel", () => {
+  it("summarises the active campaign and its regions", () => {
+    const markup = render(
+      createElement(CampaignStatusPanel, {
+        campaign: snapshot.campaign,
+        quests: snapshot.quests,
+        regions: snapshot.regions,
+      }),
+    );
+    expect(markup).toContain("The Python Path");
+    expect(markup).toContain("ACTIVE");
+    expect(markup).toContain("1 of 5 cleared");
+    expect(markup).toContain("Forgotten Syntax");
+  });
+
+  it("explains an empty world in the Guild's voice", () => {
+    const markup = render(
+      createElement(CampaignStatusPanel, { campaign: null, quests: [], regions: [] }),
+    );
+    expect(markup).toContain("no campaign yet");
+  });
+});
+
+describe("RegionMapPanel", () => {
+  it("shows which regions are open and which are sealed", () => {
+    const markup = render(createElement(RegionMapPanel, { regions: snapshot.regions }));
+    expect(markup).toContain("OPEN");
+    expect(markup).toContain("SEALED");
+    expect(markup).toContain('data-region-id="r2"');
+  });
+
+  it("orders regions by their campaign order", () => {
+    const markup = render(
+      createElement(RegionMapPanel, {
+        regions: [
+          { id: "r2", title: "Second", orderIndex: 1, unlocked: false },
+          { id: "r1", title: "First", orderIndex: 0, unlocked: true },
+        ],
+      }),
+    );
+    expect(markup.indexOf("First")).toBeLessThan(markup.indexOf("Second"));
+  });
+});
+
+describe("SkillsPanel", () => {
+  it("lists skills with the rank the snapshot reports", () => {
+    const markup = render(
+      createElement(SkillsPanel, { skills: snapshot.skills, mastery: snapshot.mastery }),
+    );
+    expect(markup).toContain("Serpent Syntax");
+    expect(markup).toContain("ADEPT");
+    expect(markup).toContain("Vessel Lore");
+    expect(markup).toContain("SEALED");
+  });
+
+  it("shows NOVICE for an unlocked but untrained skill", () => {
+    const markup = render(
+      createElement(SkillsPanel, {
+        skills: [{ id: "s9", name: "Untouched", tier: 0, unlocked: true }],
+        mastery: [],
+      }),
+    );
+    expect(markup).toContain("NOVICE");
+  });
+});
+
+describe("BossTrialsPanel", () => {
+  it("lists only boss trials, with their lock reason", () => {
+    const markup = render(createElement(BossTrialsPanel, { quests: snapshot.quests }));
+    expect(markup).toContain("Build a CLI Adventure");
+    expect(markup).not.toContain("Variables &amp; Types</span>");
+    expect(markup).toContain("Complete “Variables &amp; Types”");
+  });
+
+  it("says so when no trial is set", () => {
+    expect(render(createElement(BossTrialsPanel, { quests: [] }))).toContain("No trial has been set");
+  });
+});
+
+const PANEL_MARKERS: Record<string, string> = {
+  QUEST_BOARD: 'data-testid="quest-log"',
+  GUILD_MASTER: 'data-testid="campaign-status"',
+  ACADEMY_DOOR: 'data-testid="skills-panel"',
+  WORKSHOP_DOOR: 'data-testid="boss-trials"',
+  CHARACTER_MIRROR: 'data-testid="character-sheet"',
+};
+
+describe("OverlayBody mapping", () => {
+  it("maps every interactable kind to its own view", () => {
+    for (const kind of INTERACTABLE_KINDS) {
+      expect(render(createElement(OverlayBody, { kind, snapshot })), kind).toContain(
+        PANEL_MARKERS[kind] as string,
+      );
+    }
+  });
+
+  it("still names each panel when the world is empty", () => {
+    // A character who has not been given a campaign yet still opens real
+    // overlays; the marker identifies the panel, not whether it has content.
+    const empty: WorldSnapshot = {
+      ...snapshot,
+      campaign: null,
+      quests: [],
+      regions: [],
+      skills: [],
+      mastery: [],
+      unlockedRegionIds: [],
+      unlockedSkillIds: [],
+    };
+    for (const kind of INTERACTABLE_KINDS) {
+      expect(render(createElement(OverlayBody, { kind, snapshot: empty })), kind).toContain(
+        PANEL_MARKERS[kind] as string,
+      );
+    }
+  });
+
+  it("titles every overlay in the Guild's vocabulary", () => {
+    for (const kind of INTERACTABLE_KINDS) {
+      expect(OVERLAY_TITLES[kind], kind).toBeTruthy();
+    }
+    expect(OVERLAY_TITLES.QUEST_BOARD).toBe("Quest Board");
+  });
+});

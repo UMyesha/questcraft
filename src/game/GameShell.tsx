@@ -1,7 +1,12 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { useEffect, useState } from "react";
 import type { WorldSnapshot } from "@/domain/world/snapshot.types";
+import { gameCommands } from "./bridge/bus";
+import { worldStore } from "./bridge/worldStore";
+import { isDebugHandleEnabled } from "./debugHandle";
+import { GameEventBridge } from "./GameEventBridge";
 
 /**
  * Client boundary for the game. Phaser touches `window` at import time and is
@@ -15,21 +20,37 @@ const GameCanvas = dynamic(() => import("./GameCanvas"), {
 });
 
 export function GameShell({ snapshot }: { snapshot: WorldSnapshot }) {
+  // Hydrate during the first render, BEFORE the canvas mounts, so the scene can
+  // read the persisted hub position the moment it boots.
+  useState(() => worldStore.getState().hydrate(snapshot));
+
+  useEffect(() => {
+    worldStore.getState().hydrate(snapshot);
+    gameCommands.emit({ type: "world:snapshot", snapshot });
+    // Leaving the page drops the world: no previous session's snapshot may
+    // survive into the next one.
+    return () => worldStore.getState().reset();
+  }, [snapshot]);
+
   return (
     <>
       <GameCanvas />
+      <GameEventBridge />
       <WorldSnapshotProbe snapshot={snapshot} />
     </>
   );
 }
 
 /**
- * The server-built snapshot, parked in the DOM but not rendered.
+ * An E2E-only inspection hook, gated by the same NEXT_PUBLIC_E2E flag as the
+ * debug handle (D-007). Ordinary development and production builds compile this
+ * away entirely and ship no hidden copy of the snapshot.
  *
- * Phase 3 proves the snapshot reaches the client; Phase 4 replaces this with the
- * typed bridge that hydrates the Phaser world. It is deliberately not a HUD.
+ * It exposes only presentational world values — never credentials, tokens, or
+ * server-only metadata.
  */
 function WorldSnapshotProbe({ snapshot }: { snapshot: WorldSnapshot }) {
+  if (!isDebugHandleEnabled()) return null;
   return (
     <div
       hidden

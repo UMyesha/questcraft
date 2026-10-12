@@ -2,7 +2,7 @@ import * as Phaser from "phaser";
 import { hexToPhaserColor, palette } from "../palette";
 import { FRAME_SIZE } from "../systems/animations";
 import { BASE_HEIGHT, BASE_WIDTH } from "../resolution";
-import { SCENE_KEYS } from "./BootScene";
+import { FONT_KEY, SCENE_KEYS } from "./BootScene";
 
 /** Texture keys must match the tileset names inside hub.tmj. */
 export const TILESET_KEYS = ["floor", "house", "nature", "water"] as const;
@@ -36,6 +36,10 @@ export class PreloadScene extends Phaser.Scene {
     this.load.spritesheet(SPRITE_KEYS.villager, "/game/sprites/villager-walk.png", frame);
     this.load.spritesheet(SPRITE_KEYS.ripples, "/game/props/water-ripples.png", frame);
     this.load.spritesheet(SPRITE_KEYS.flag, "/game/props/flag-red.png", frame);
+
+    // Bitmap font, never a TTF: Phaser's Text object antialiases, which looks
+    // wrong beside 16px tiles.
+    this.load.bitmapFont(FONT_KEY, "/game/fonts/font8x8.png", "/game/fonts/font8x8.xml");
   }
 
   create(): void {

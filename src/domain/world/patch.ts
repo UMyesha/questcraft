@@ -75,6 +75,11 @@ export function applyWorldPatch(
 ): Result<WorldSnapshot, WorldPatchError> {
   if (snapshot.character.id !== patch.characterId) return err("E_PATCH_CHARACTER_MISMATCH");
 
+  const unlockedRegionIds = mergeIds(snapshot.unlockedRegionIds, patch.regionsUnlocked);
+  const unlockedSkillIds = mergeIds(snapshot.unlockedSkillIds, patch.skillsUnlocked);
+  const unlockedRegions = new Set(unlockedRegionIds);
+  const unlockedSkills = new Set(unlockedSkillIds);
+
   return ok({
     character: {
       ...snapshot.character,
@@ -88,8 +93,15 @@ export function applyWorldPatch(
         ? { ...snapshot.campaign, status: "COMPLETED" as const }
         : snapshot.campaign,
     quests: mergeQuests(snapshot.quests, patch),
+    // Unlocking is monotonic, which keeps this idempotent on replay.
+    regions: snapshot.regions.map((region) =>
+      region.unlocked || !unlockedRegions.has(region.id) ? region : { ...region, unlocked: true },
+    ),
+    skills: snapshot.skills.map((skill) =>
+      skill.unlocked || !unlockedSkills.has(skill.id) ? skill : { ...skill, unlocked: true },
+    ),
     mastery: mergeMastery(snapshot.mastery, patch),
-    unlockedRegionIds: mergeIds(snapshot.unlockedRegionIds, patch.regionsUnlocked),
-    unlockedSkillIds: mergeIds(snapshot.unlockedSkillIds, patch.skillsUnlocked),
+    unlockedRegionIds,
+    unlockedSkillIds,
   });
 }

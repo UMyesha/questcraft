@@ -79,6 +79,31 @@ describe("hub map", () => {
     ]);
   });
 
+  it("places the five hub interactables on walkable tiles", () => {
+    const interactables = objectLayer("interactables").objects;
+    expect(interactables).toHaveLength(5);
+
+    const kinds = interactables.map(
+      (object) => object.properties?.find((property) => property.name === "kind")?.value,
+    );
+    expect(kinds.sort()).toEqual(
+      ["ACADEMY_DOOR", "CHARACTER_MIRROR", "GUILD_MASTER", "QUEST_BOARD", "WORKSHOP_DOOR"].sort(),
+    );
+
+    for (const object of interactables) {
+      expect(object.point, object.name).toBe(true);
+      // Standing next to one must be possible: none may sit inside a collider.
+      expect(isInsideSolid(object.x, object.y), object.name).toBe(false);
+      expect(object.properties?.some((property) => property.name === "promptText")).toBe(true);
+    }
+  });
+
+  it("gives every interactable a unique, stable name to break focus ties", () => {
+    const names = objectLayer("interactables").objects.map((object) => object.name);
+    expect(new Set(names).size).toBe(names.length);
+    expect(names.every((name) => name.length > 0)).toBe(true);
+  });
+
   it("marks the ambient life the hub requires", () => {
     const names = objectLayer("ambient").objects.map((object) => object.name);
     expect(names).toContain("fountain_ripples");

@@ -113,6 +113,25 @@ export const NPC_PATROL: ReadonlyArray<{ tileX: number; tileY: number }> = [
 
 export const FLAG_POSITION = { tileX: 10, tileY: 7 } as const;
 
+/**
+ * The five hub locations. Each sits on a walkable tile beside its building, so
+ * the player can stand next to it; the scene turns these into focusable
+ * interaction points.
+ */
+export const INTERACTABLES: ReadonlyArray<{
+  readonly name: string;
+  readonly kind: string;
+  readonly tileX: number;
+  readonly tileY: number;
+  readonly prompt: string;
+}> = [
+  { name: "quest_board", kind: "QUEST_BOARD", tileX: 16, tileY: 13, prompt: "Read the Quest Board" },
+  { name: "guild_master", kind: "GUILD_MASTER", tileX: 8, tileY: 7, prompt: "Speak to the Guild Master" },
+  { name: "academy_door", kind: "ACADEMY_DOOR", tileX: 20, tileY: 6, prompt: "Enter the Academy" },
+  { name: "workshop_door", kind: "WORKSHOP_DOOR", tileX: 31, tileY: 7, prompt: "Enter the Workshop" },
+  { name: "character_mirror", kind: "CHARACTER_MIRROR", tileX: 10, tileY: 24, prompt: "Look into the Mirror" },
+];
+
 interface TileLayer {
   data: number[];
   height: number;
@@ -325,8 +344,26 @@ export function buildHubMap(): TiledMap {
       tileLayer(3, "decor_above", decorAbove),
       objectLayer(4, "collision", collision),
       objectLayer(5, "spawns", spawns),
-      // Reserved for Phase 4; the loader requires the layer to exist.
-      objectLayer(6, "interactables", []),
+      objectLayer(
+        6,
+        "interactables",
+        INTERACTABLES.map((interactable) => ({
+          id: nextObjectId++,
+          name: interactable.name,
+          type: "interactable",
+          x: interactable.tileX * TILE + TILE / 2,
+          y: interactable.tileY * TILE + TILE / 2,
+          width: 0,
+          height: 0,
+          rotation: 0,
+          visible: true,
+          point: true,
+          properties: [
+            { name: "kind", type: "string", value: interactable.kind },
+            { name: "promptText", type: "string", value: interactable.prompt },
+          ],
+        })),
+      ),
       objectLayer(7, "ambient", ambient),
     ],
     nextlayerid: 8,
