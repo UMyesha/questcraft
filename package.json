@@ -20,13 +20,25 @@
     "verify": "npm run typecheck && npm run lint && npm test && npm run build",
     "assets:map": "tsx scripts/generate-hub-map.ts",
     "build:e2e": "tsx scripts/with-env.ts NEXT_PUBLIC_E2E=1 next build",
-    "test:coverage": "vitest run --coverage"
+    "test:coverage": "vitest run --coverage",
+    "postinstall": "prisma generate",
+    "db:migrate": "prisma migrate dev",
+    "db:deploy": "prisma migrate deploy",
+    "db:seed": "tsx prisma/seed.ts",
+    "db:reset": "prisma migrate reset --force",
+    "test:integration": "vitest run --config vitest.integration.config.ts"
   },
   "dependencies": {
+    "@auth/prisma-adapter": "^2.11.3",
+    "@prisma/client": "^6.19.3",
+    "bcryptjs": "^3.0.3",
     "next": "^15.5.25",
+    "next-auth": "^5.0.0-beta.32",
     "phaser": "^3.90.0",
+    "prisma": "^6.19.3",
     "react": "^19.3.0",
-    "react-dom": "^19.3.0"
+    "react-dom": "^19.3.0",
+    "zod": "^3.25.76"
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3.3.7",

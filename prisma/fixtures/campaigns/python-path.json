@@ -1,0 +1,218 @@
+{
+  "key": "python-path",
+  "title": "The Python Path",
+  "premise": "The Guild's archivists have lost the serpent tongue. Walk the old road, recover each rite, and prove the language still answers to a careful hand.",
+  "goalText": "I want to learn Python",
+  "goalRestatement": "Learn Python well enough to build and test a small program end to end.",
+  "skills": [
+    { "key": "syntax", "name": "Serpent Syntax", "description": "Names, values and the shape of a statement.", "requires": [] },
+    { "key": "control-flow", "name": "Flow Weaving", "description": "Branches, loops and the order of things.", "requires": ["syntax"] },
+    { "key": "data", "name": "Vessel Lore", "description": "Lists, dictionaries and the vessels that hold data.", "requires": ["control-flow"] },
+    { "key": "files", "name": "Archive Craft", "description": "Reading and writing the world outside the program.", "requires": ["data"] },
+    { "key": "testing", "name": "Proving Rites", "description": "Making a program prove its own claims.", "requires": ["data"] }
+  ],
+  "regions": [
+    {
+      "key": "forgotten-syntax",
+      "title": "Forgotten Syntax",
+      "description": "A meadow of half-buried inscriptions, where the language begins.",
+      "biome": "MEADOW",
+      "chains": [
+        {
+          "key": "first-steps",
+          "title": "First Steps",
+          "premise": "Recover the simplest rites before the road steepens.",
+          "quests": [
+            {
+              "key": "variables",
+              "title": "Variables & Types",
+              "flavorText": "Every name you bind is a stone laid on the old road.",
+              "objective": "Write a short script that stores a name, an age and a price, then prints each with its type.",
+              "acceptanceCriteria": ["The script runs without error", "It prints at least three values and their types"],
+              "difficulty": "EASY",
+              "kind": "STANDARD",
+              "estimatedMinutes": 40,
+              "skillKeys": ["syntax"],
+              "requires": []
+            },
+            {
+              "key": "conditionals",
+              "title": "Conditionals",
+              "flavorText": "The road forks. Teach the serpent to choose.",
+              "objective": "Write a script that classifies a number as negative, zero or positive, and explain each branch in a comment.",
+              "acceptanceCriteria": ["All three branches are reachable", "Each branch is commented"],
+              "difficulty": "EASY",
+              "kind": "STANDARD",
+              "estimatedMinutes": 40,
+              "skillKeys": ["syntax", "control-flow"],
+              "requires": ["variables"]
+            },
+            {
+              "key": "loops",
+              "title": "Loops",
+              "flavorText": "What is repeated becomes ritual.",
+              "objective": "Write a script that sums the numbers 1..100 with a loop, then again without one, and compare the results.",
+              "acceptanceCriteria": ["Both approaches agree", "The loop version uses no built-in sum"],
+              "difficulty": "STANDARD",
+              "kind": "STANDARD",
+              "estimatedMinutes": 60,
+              "skillKeys": ["control-flow"],
+              "requires": ["conditionals"]
+            },
+            {
+              "key": "functions",
+              "title": "Functions",
+              "flavorText": "Bind a rite to a name and it will answer whenever called.",
+              "objective": "Refactor an earlier script so each distinct job becomes a named function with a docstring.",
+              "acceptanceCriteria": ["At least two functions exist", "Each has a docstring", "The script still runs"],
+              "difficulty": "STANDARD",
+              "kind": "STANDARD",
+              "estimatedMinutes": 70,
+              "skillKeys": ["control-flow", "syntax"],
+              "requires": ["loops"]
+            },
+            {
+              "key": "cli-adventure",
+              "title": "Trial: Build a CLI Adventure",
+              "flavorText": "The meadow's trial. Everything you have recovered, in one working thing.",
+              "objective": "Build a small command-line adventure with at least three rooms, player input, and a win condition.",
+              "acceptanceCriteria": ["Three or more rooms", "Input drives movement", "A reachable win condition", "Uses functions"],
+              "difficulty": "BOSS",
+              "kind": "BOSS",
+              "estimatedMinutes": 180,
+              "skillKeys": ["syntax", "control-flow"],
+              "requires": ["functions"]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "data-caverns",
+      "title": "Data Caverns",
+      "description": "Flooded vaults where the archivists stored what they could not remember.",
+      "biome": "RUINS",
+      "chains": [
+        {
+          "key": "collections",
+          "title": "Vessels",
+          "premise": "Learn what holds what.",
+          "quests": [
+            {
+              "key": "lists",
+              "title": "Lists",
+              "flavorText": "An ordered vessel. The first the archivists trusted.",
+              "objective": "Write a script that builds, sorts, filters and slices a list of at least ten items.",
+              "acceptanceCriteria": ["Sorting is demonstrated", "Filtering is demonstrated", "Slicing is demonstrated"],
+              "difficulty": "STANDARD",
+              "kind": "STANDARD",
+              "estimatedMinutes": 60,
+              "skillKeys": ["data"],
+              "requires": ["cli-adventure"]
+            },
+            {
+              "key": "dictionaries",
+              "title": "Dictionaries",
+              "flavorText": "A vessel that answers to a name rather than a number.",
+              "objective": "Count the words in a paragraph using a dictionary, then print the five most common.",
+              "acceptanceCriteria": ["Counts are correct", "The top five are printed in order"],
+              "difficulty": "STANDARD",
+              "kind": "STANDARD",
+              "estimatedMinutes": 60,
+              "skillKeys": ["data"],
+              "requires": ["lists"]
+            }
+          ]
+        },
+        {
+          "key": "persistence",
+          "title": "The Archive",
+          "premise": "Make what you learn outlast the program.",
+          "quests": [
+            {
+              "key": "file-handling",
+              "title": "File Handling",
+              "flavorText": "Ink outlives memory.",
+              "objective": "Read a text file, transform its contents, and write the result to a new file without losing data.",
+              "acceptanceCriteria": ["The original file is unchanged", "The output file is correct", "Files are closed properly"],
+              "difficulty": "HARD",
+              "kind": "STANDARD",
+              "estimatedMinutes": 90,
+              "skillKeys": ["files"],
+              "requiresAnyOf": ["lists", "dictionaries"]
+            },
+            {
+              "key": "data-tracker",
+              "title": "Trial: Build a Data Tracker",
+              "flavorText": "The cavern's trial. Hold something, and keep holding it.",
+              "objective": "Build a tracker that records entries to a file and reports a summary across runs.",
+              "acceptanceCriteria": ["Entries survive a restart", "A summary is produced", "Uses a dictionary or list", "Handles a missing file"],
+              "difficulty": "BOSS",
+              "kind": "BOSS",
+              "estimatedMinutes": 210,
+              "skillKeys": ["data", "files"],
+              "requires": ["dictionaries", "file-handling"]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "serpents-archive",
+      "title": "The Serpent's Archive",
+      "description": "The citadel where proofs are kept, and where claims must be demonstrated.",
+      "biome": "CITADEL",
+      "chains": [
+        {
+          "key": "proving",
+          "title": "Proving Rites",
+          "premise": "A claim without a proof is a rumour.",
+          "quests": [
+            {
+              "key": "testing",
+              "title": "Testing",
+              "flavorText": "Let the program answer for itself.",
+              "objective": "Write tests for an earlier script, including at least one failing case you then fix.",
+              "acceptanceCriteria": ["Tests run green", "At least three cases", "One case covers an edge condition"],
+              "difficulty": "HARD",
+              "kind": "STANDARD",
+              "estimatedMinutes": 90,
+              "skillKeys": ["testing"],
+              "requires": ["data-tracker"]
+            },
+            {
+              "key": "packaging",
+              "title": "Packaging",
+              "flavorText": "A rite others can carry.",
+              "objective": "Turn a script into an installable package with a defined entry point.",
+              "acceptanceCriteria": ["It installs locally", "The entry point runs"],
+              "difficulty": "STANDARD",
+              "kind": "STANDARD",
+              "estimatedMinutes": 75,
+              "skillKeys": ["testing"],
+              "requiresAnyOf": ["testing"]
+            },
+            {
+              "key": "small-library",
+              "title": "Trial: Publish a Small Library",
+              "flavorText": "The archive's trial. Leave something behind that others can use.",
+              "objective": "Build a small, tested, documented library and publish it somewhere others can install it from.",
+              "acceptanceCriteria": ["Tests pass", "A README explains usage", "It installs from the published source"],
+              "difficulty": "BOSS",
+              "kind": "BOSS",
+              "estimatedMinutes": 240,
+              "skillKeys": ["testing", "data"],
+              "requiresAnyOf": ["testing", "packaging", "file-handling"],
+              "requiresCount": 2,
+              "requiresLabel": "Demonstrate any two archive rites"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "trophies": [
+    { "key": "first-steps", "kind": "BADGE", "name": "First Steps", "description": "Bound your first name to a value.", "rarity": "common" },
+    { "key": "serpent-tongue", "kind": "TITLE", "name": "Serpent Tongue", "description": "Cleared the meadow's trial.", "rarity": "uncommon" }
+  ]
+}

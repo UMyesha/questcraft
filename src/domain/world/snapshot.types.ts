@@ -21,6 +21,9 @@ export interface CharacterSnapshot {
   readonly totalXp: number;
   /** A selection, not a quest state. */
   readonly trackedQuestId: string | null;
+  /** Last hub position in tiles, so a returning player spawns where they left. */
+  readonly hubTileX: number;
+  readonly hubTileY: number;
 }
 
 export interface CampaignSnapshot {

@@ -23,13 +23,50 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
+      # postinstall runs `prisma generate`, so the client exists for typecheck.
       - run: npm ci
       - run: npm run typecheck
       # ESLint (incl. the src/domain purity rule) + the palette raw-color check
       - run: npm run lint
       # Runs every test, and gates src/domain at 95% coverage.
       - run: npm run test:coverage
+      # A placeholder connection string: nothing is prerendered from the database.
       - run: npm run build
+        env:
+          DATABASE_URL: postgresql://placeholder:placeholder@localhost:5432/placeholder
+
+  integration:
+    name: postgres integration tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: questcraft
+          POSTGRES_PASSWORD: questcraft
+          POSTGRES_DB: questcraft
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U questcraft -d questcraft"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://questcraft:questcraft@localhost:5432/questcraft
+      SEED_DEMO_PASSWORD: ci-only-seed-password
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      # Migrations must apply from a completely empty database.
+      - run: npx prisma migrate deploy
+      - run: npm run db:seed
+      - run: npm run test:integration
 
   docker:
     name: docker image builds

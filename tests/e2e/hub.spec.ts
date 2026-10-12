@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { signUpAndAwaken } from "./helpers";
 
 const BASE_WIDTH = 320;
 const BASE_HEIGHT = 180;
@@ -14,7 +15,7 @@ interface HubProbe {
 }
 
 async function openHub(page: Page): Promise<void> {
-  await page.goto("/play");
+  await signUpAndAwaken(page);
   await expect(page.locator("canvas")).toHaveCount(1);
   // Wait for the Hub scene itself: the loading flask is also non-blank, so
   // "something is drawn" would be far too weak an assertion.
@@ -58,7 +59,7 @@ async function hold(page: Page, key: string, ms: number): Promise<void> {
 
 test.describe("Guild Town", () => {
   test("mounts exactly one canvas at the fixed backing resolution", async ({ page }) => {
-    await page.goto("/play");
+    await signUpAndAwaken(page);
 
     const canvas = page.locator("canvas");
     await expect(canvas).toHaveCount(1);
@@ -83,7 +84,7 @@ test.describe("Guild Town", () => {
   });
 
   test("exposes the debug handle because this is an E2E build (D-007)", async ({ page }) => {
-    await page.goto("/play");
+    await signUpAndAwaken(page);
     await expect(page.locator("canvas")).toHaveCount(1);
 
     // Playwright's webServer builds with NEXT_PUBLIC_E2E=1. An ordinary build

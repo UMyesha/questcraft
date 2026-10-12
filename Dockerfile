@@ -9,6 +9,8 @@ ENV NEXT_TELEMETRY_DISABLED=1
 
 FROM base AS deps
 COPY package.json package-lock.json ./
+# postinstall runs `prisma generate`, which needs the schema.
+COPY prisma ./prisma
 # package-lock.json is generated on Linux (see docs: `npm install
 # --package-lock-only` inside node:24-alpine) so that `npm ci` resolves the same
 # tree here and in CI. Optional deps are installed: Tailwind's native oxide
@@ -18,10 +20,14 @@ RUN npm ci --no-audit --no-fund
 FROM base AS builder
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
+# A placeholder connection string: nothing is prerendered from the database, and
+# this value exists only in this stage — it is never copied into the runner.
+ENV DATABASE_URL="postgresql://placeholder:placeholder@localhost:5432/placeholder"
 RUN npm run build
 
 FROM base AS prod-deps
 COPY package.json package-lock.json ./
+COPY prisma ./prisma
 RUN npm ci --omit=dev --no-audit --no-fund
 
 FROM base AS runner

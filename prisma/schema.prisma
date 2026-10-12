@@ -1,0 +1,477 @@
+// QuestCraft database schema — the full approved MVP model.
+//
+// Tables for later phases exist now so the model and its constraints are
+// established once; the BEHAVIOUR that fills them arrives in its own phase.
+//
+// Three modelling decisions are load-bearing and deliberately NOT represented
+// here, because representing them would be a bug:
+//   * NOT_STARTED is the ABSENCE of a QuestProgress row, never an enum value.
+//   * LOCKED / AVAILABLE are derived from the prerequisite graph on read; they
+//     are never persisted and there is no RegionUnlock table.
+//   * The tracked quest is a selection (Character.trackedQuestId), not a status.
+//
+// Invariants Prisma cannot express live in hand-edited migration SQL:
+//   * at most one ACTIVE Campaign per Character (partial unique index)
+//   * completedAt iff COMPLETED, abandonedAt iff ABANDONED
+//   * XpEntry.skillId iff target = SKILL; negative amounts only for CORRECTION
+//   * a prerequisite edge requires a quest XOR a skill rank
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ──────────────────────────── Auth.js ────────────────────────────
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String?   @unique
+  emailVerified DateTime?
+  image         String?
+  /// bcrypt hash for the credentials provider; null for OAuth-only users.
+  /// Never selected into a client payload — see src/server/authz.ts.
+  passwordHash  String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  accounts            Account[]
+  sessions            Session[]
+  character           Character?
+  campaignGenerations CampaignGeneration[]
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+// ─────────────────────────── Character ───────────────────────────
+
+model Character {
+  id        String @id @default(cuid())
+  /// One character per user in MVP — enforced here by @unique, not by convention.
+  userId    String @unique
+  name      String
+  spriteKey String @default("ninja-green")
+
+  /// Projection of levelFromXp(totalXp); the ledger remains the authority.
+  level   Int @default(1)
+  /// Projection of SUM(XpEntry.amount) WHERE target = CHARACTER.
+  totalXp Int @default(0)
+
+  /// Last hub position, in tiles. Coarse by design: Phaser owns movement.
+  hubTileX Int @default(20)
+  hubTileY Int @default(18)
+
+  /// A selection, not a quest state.
+  trackedQuestId String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user         User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  trackedQuest Quest?          @relation("TrackedQuest", fields: [trackedQuestId], references: [id], onDelete: SetNull)
+  campaigns    Campaign[]
+  questProgress QuestProgress[]
+  xpEntries    XpEntry[]
+  masteries    SkillMastery[]
+  trophies     CharacterTrophy[]
+
+  @@index([trackedQuestId])
+}
+
+// ──────────────────────── Campaign generation ────────────────────────
+
+enum CampaignStatus {
+  DRAFT
+  ACTIVE
+  COMPLETED
+  ARCHIVED
+}
+
+enum CampaignSource {
+  LLM
+  TEMPLATE
+  FIXTURE
+}
+
+enum GenerationStatus {
+  PENDING
+  READY
+  FAILED
+}
+
+model CampaignGeneration {
+  id          String           @id @default(cuid())
+  userId      String
+  goalText    String
+  status      GenerationStatus @default(PENDING)
+  source      CampaignSource?
+  model       String?
+  rawOutput   Json?
+  diagnostics Json?
+  campaignId  String?          @unique
+  error       String?
+  createdAt   DateTime         @default(now())
+  completedAt DateTime?
+
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  campaign Campaign? @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+
+  /// Also powers the daily generation quota count.
+  @@index([userId, createdAt])
+}
+
+model Campaign {
+  id              String         @id @default(cuid())
+  characterId     String
+  title           String
+  premise         String
+  goalText        String
+  goalRestatement String
+  status          CampaignStatus @default(ACTIVE)
+  source          CampaignSource
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  character  Character           @relation(fields: [characterId], references: [id], onDelete: Cascade)
+  regions    Region[]
+  skills     Skill[]
+  generation CampaignGeneration?
+
+  // INV-CAMPAIGN-1 (at most one ACTIVE per character) is a PARTIAL unique index,
+  // which Prisma cannot express — see the hand-edited migration SQL.
+  @@index([characterId, status])
+}
+
+// ───────────────────────── Campaign graph ─────────────────────────
+
+enum Biome {
+  MEADOW
+  FOREST
+  MOUNTAIN
+  COAST
+  RUINS
+  CITADEL
+}
+
+enum QuestDifficulty {
+  TRIVIAL
+  EASY
+  STANDARD
+  HARD
+  BOSS
+}
+
+enum QuestKind {
+  STANDARD
+  BOSS
+}
+
+model Region {
+  id          String @id @default(cuid())
+  campaignId  String
+  key         String
+  title       String
+  description String
+  biome       Biome
+  orderIndex  Int
+  /// Engine-assigned layout, in tile units.
+  gridX       Int
+  gridY       Int
+  /// Resolved from biome by the engine, never by generated content.
+  mapKey      String
+
+  campaign Campaign     @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  chains   QuestChain[]
+
+  @@unique([campaignId, key])
+  @@index([campaignId, orderIndex])
+}
+
+model QuestChain {
+  id         String @id @default(cuid())
+  regionId   String
+  key        String
+  title      String
+  premise    String
+  orderIndex Int
+
+  region Region  @relation(fields: [regionId], references: [id], onDelete: Cascade)
+  quests Quest[]
+
+  @@unique([regionId, key])
+  @@index([regionId, orderIndex])
+}
+
+model Quest {
+  id                 String          @id @default(cuid())
+  chainId            String
+  key                String
+  title              String
+  flavorText         String
+  objective          String
+  acceptanceCriteria String[]
+  difficulty         QuestDifficulty
+  kind               QuestKind       @default(STANDARD)
+  /// ENGINE-assigned from the XP rubric — never from generated content.
+  xpReward           Int
+  /// ENGINE-assigned; the invariant requires requires.topoRank < quest.topoRank.
+  topoRank           Int
+  gridX              Int
+  gridY              Int
+  /// Display only; never feeds progression.
+  estimatedMinutes   Int
+  orderIndex         Int
+
+  chain        QuestChain        @relation(fields: [chainId], references: [id], onDelete: Cascade)
+  skills       QuestSkill[]
+  prereqGroups PrereqGroup[]
+  unlocks      QuestPrereqEdge[] @relation("QuestUnlocks")
+  progress     QuestProgress[]
+  trackedBy    Character[]       @relation("TrackedQuest")
+
+  @@unique([chainId, key])
+  @@index([chainId, orderIndex])
+}
+
+model PrereqGroup {
+  id String @id @default(cuid())
+  questId String
+  /// 1 = OR, == edge count = AND, otherwise k-of-n.
+  requireCount Int    @default(1)
+  label        String?
+
+  quest Quest             @relation(fields: [questId], references: [id], onDelete: Cascade)
+  edges QuestPrereqEdge[]
+
+  @@index([questId])
+}
+
+model QuestPrereqEdge {
+  id      String @id @default(cuid())
+  groupId String
+  /// Exactly one of requiresQuestId or (requiresSkillId + requiresRank) — CHECK constraint.
+  requiresQuestId String?
+  requiresSkillId String?
+  requiresRank    SkillRank?
+
+  group         PrereqGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  requiresQuest Quest?      @relation("QuestUnlocks", fields: [requiresQuestId], references: [id], onDelete: Cascade)
+  requiresSkill Skill?      @relation("SkillUnlocks", fields: [requiresSkillId], references: [id], onDelete: Cascade)
+
+  @@unique([groupId, requiresQuestId])
+  /// "What does completing X unlock?" — the reverse lookup.
+  @@index([requiresQuestId])
+  @@index([requiresSkillId])
+}
+
+model Skill {
+  id          String @id @default(cuid())
+  campaignId  String
+  key         String
+  name        String
+  description String
+  tier        Int
+  gridX       Int
+  gridY       Int
+
+  campaign    Campaign          @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  quests      QuestSkill[]
+  prereqEdges SkillPrereqEdge[] @relation("SkillDependent")
+  unlocks     SkillPrereqEdge[] @relation("SkillRequired")
+  masteries   SkillMastery[]
+  gatedEdges  QuestPrereqEdge[] @relation("SkillUnlocks")
+  xpEntries   XpEntry[]
+
+  @@unique([campaignId, key])
+}
+
+model SkillPrereqEdge {
+  id              String @id @default(cuid())
+  skillId         String
+  requiresSkillId String
+
+  skill    Skill @relation("SkillDependent", fields: [skillId], references: [id], onDelete: Cascade)
+  requires Skill @relation("SkillRequired", fields: [requiresSkillId], references: [id], onDelete: Cascade)
+
+  @@unique([skillId, requiresSkillId])
+  @@index([requiresSkillId])
+}
+
+model QuestSkill {
+  questId String
+  skillId String
+
+  quest Quest @relation(fields: [questId], references: [id], onDelete: Cascade)
+  skill Skill @relation(fields: [skillId], references: [id], onDelete: Cascade)
+
+  @@id([questId, skillId])
+  @@index([skillId])
+}
+
+// ─────────────────────────── Progression ───────────────────────────
+
+/// NOT_STARTED is absent on purpose: it is the absence of a row.
+enum QuestProgressStatus {
+  IN_PROGRESS
+  COMPLETED
+  ABANDONED
+}
+
+model QuestProgress {
+  id              String              @id @default(cuid())
+  characterId     String
+  questId         String
+  status          QuestProgressStatus
+  startedAt       DateTime            @default(now())
+  completedAt     DateTime?
+  abandonedAt     DateTime?
+  note            String?
+  criteriaChecked String[]            @default([])
+  /// Optimistic concurrency: two tabs completing the same quest get one winner.
+  version         Int                 @default(0)
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+
+  character Character @relation(fields: [characterId], references: [id], onDelete: Cascade)
+  quest     Quest     @relation(fields: [questId], references: [id], onDelete: Cascade)
+
+  @@unique([characterId, questId])
+  @@index([characterId, status])
+}
+
+enum XpTarget {
+  CHARACTER
+  SKILL
+}
+
+enum XpReason {
+  QUEST_COMPLETED
+  BOSS_DEFEATED
+  CHAIN_COMPLETED
+  REGION_CLEARED
+  CAMPAIGN_CLEARED
+  CORRECTION
+}
+
+/// Append-only ledger. Rows are immutable; corrections are new negative rows.
+model XpEntry {
+  id          String   @id @default(cuid())
+  characterId String
+  target      XpTarget
+  /// Required iff target = SKILL — CHECK constraint.
+  skillId     String?
+  /// Negative only when reason = CORRECTION — CHECK constraint.
+  amount      Int
+  reason      XpReason
+  sourceType  String
+  sourceId    String
+  /// Server-derived; the unique constraint IS the idempotency guarantee.
+  idempotencyKey String
+  createdAt   DateTime @default(now())
+
+  character Character @relation(fields: [characterId], references: [id], onDelete: Cascade)
+  skill     Skill?    @relation(fields: [skillId], references: [id], onDelete: Cascade)
+
+  @@unique([characterId, idempotencyKey])
+  @@index([characterId, createdAt])
+  @@index([characterId, skillId])
+}
+
+enum SkillRank {
+  NOVICE
+  APPRENTICE
+  ADEPT
+  EXPERT
+  MASTER
+}
+
+model SkillMastery {
+  id          String    @id @default(cuid())
+  characterId String
+  skillId     String
+  /// Projection of SUM(XpEntry.amount) WHERE skillId = this skill.
+  xp          Int       @default(0)
+  /// Projection of rankFromXp(xp).
+  rank        SkillRank @default(NOVICE)
+  updatedAt   DateTime  @updatedAt
+
+  character Character @relation(fields: [characterId], references: [id], onDelete: Cascade)
+  skill     Skill     @relation(fields: [skillId], references: [id], onDelete: Cascade)
+
+  @@unique([characterId, skillId])
+  @@index([skillId])
+}
+
+// ───────────────────────── Trophy Case ─────────────────────────
+
+enum TrophyKind {
+  TITLE
+  BADGE
+  SPRITE
+  PALETTE
+}
+
+model Trophy {
+  id          String     @id @default(cuid())
+  key         String     @unique
+  kind        TrophyKind
+  name        String
+  description String
+  rarity      String
+
+  holders CharacterTrophy[]
+}
+
+model CharacterTrophy {
+  characterId String
+  trophyId    String
+  earnedAt    DateTime @default(now())
+  equipped    Boolean  @default(false)
+
+  character Character @relation(fields: [characterId], references: [id], onDelete: Cascade)
+  trophy    Trophy    @relation(fields: [trophyId], references: [id], onDelete: Cascade)
+
+  @@id([characterId, trophyId])
+  @@index([trophyId])
+}

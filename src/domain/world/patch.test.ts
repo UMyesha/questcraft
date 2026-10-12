@@ -10,7 +10,7 @@ const LOCKED: Availability = {
 };
 
 const snapshot = (): WorldSnapshot => ({
-  character: { id: "c1", name: "Hero", level: 2, totalXp: 150, trackedQuestId: "q1" },
+  character: { id: "c1", name: "Hero", level: 2, totalXp: 150, trackedQuestId: "q1", hubTileX: 20, hubTileY: 18 },
   campaign: { id: "camp1", title: "The Python Path", status: "ACTIVE" },
   quests: [
     { questId: "q1", title: "Variables & Types", progress: "IN_PROGRESS", availability: AVAILABLE, displayState: "ACCEPTED" },
@@ -121,6 +121,11 @@ describe("idempotency", () => {
   it("is idempotent for campaign completion", () => {
     const first = unwrap(applyWorldPatch(snapshot(), patch({ campaignCompleted: true })));
     expect(unwrap(applyWorldPatch(first, patch({ campaignCompleted: true })))).toEqual(first);
+  });
+
+  it("preserves the hub position, which no patch carries", () => {
+    const next = unwrap(applyWorldPatch(snapshot(), patch()));
+    expect([next.character.hubTileX, next.character.hubTileY]).toEqual([20, 18]);
   });
 
   it("never mutates the input snapshot", () => {

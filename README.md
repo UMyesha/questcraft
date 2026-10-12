@@ -18,18 +18,33 @@ tested engine. AI can draft a campaign; it never decides game state.
 ## Requirements
 
 - Node.js 24 (see `.nvmrc`) and npm 11
-- Docker, from Phase 3 onward (Postgres via `docker-compose.yml`)
+- Docker — PostgreSQL runs via `docker-compose.yml`
+
+## Setup
+
+```bash
+npm ci
+docker compose up -d postgres          # PostgreSQL 17 on host port 5433
+cp .env.example .env                   # then fill in DATABASE_URL and AUTH_SECRET
+npm run db:deploy                      # apply migrations
+npm run db:seed                        # seed the fixture campaign + demo account
+```
 
 ## Commands
 
 ```bash
-npm ci
 npm run dev                  # http://localhost:3000
 npm run verify               # typecheck → lint → unit tests → production build
-npm run test:e2e             # after `npm run build`; first run `npx playwright install chromium`
+npm run test:coverage        # unit tests + the 95% src/domain coverage gate
+npm run test:integration     # PostgreSQL integration tests (needs the database)
+npm run test:e2e             # builds with NEXT_PUBLIC_E2E=1; needs `npx playwright install chromium`
 npm run assets:placeholders  # regenerate CI placeholder images
 npm run assets:map           # regenerate the Guild Town map (public/game/maps/hub.tmj)
 ```
+
+The seeded demo account is `demo@questcraft.dev`. Its password comes from
+`SEED_DEMO_PASSWORD`; outside production the seed falls back to a known
+development value, and in production it refuses to create the account at all.
 
 Visit `/play` for the Guild Town hub: walk with **WASD** or the **arrow keys**.
 
