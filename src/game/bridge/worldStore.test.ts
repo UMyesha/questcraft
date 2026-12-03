@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Availability } from "@/domain/quests/availability";
+import { questSnapshot } from "@/domain/world/fixtures";
 import type { WorldPatch, WorldSnapshot } from "@/domain/world/snapshot.types";
 import { gameEvents } from "./bus";
 import {
@@ -15,17 +16,7 @@ const AVAILABLE: Availability = { kind: "AVAILABLE" };
 const snapshotFor = (characterId: string, name: string, totalXp = 0): WorldSnapshot => ({
   character: { id: characterId, name, level: 1, totalXp, trackedQuestId: null, hubTileX: 20, hubTileY: 18 },
   campaign: { id: `camp-${characterId}`, title: `${name}'s Path`, status: "ACTIVE" },
-  quests: [
-    {
-      questId: "q1",
-      title: "Root",
-      kind: "STANDARD",
-      regionId: "r1",
-      progress: null,
-      availability: AVAILABLE,
-      displayState: "READY",
-    },
-  ],
+  quests: [questSnapshot({ questId: "q1", title: "Root", availability: AVAILABLE })],
   regions: [{ id: "r1", title: `${name}'s Meadow`, orderIndex: 0, unlocked: true }],
   skills: [{ id: "s1", name: "Focus", tier: 0, unlocked: true }],
   mastery: [{ skillId: "s1", xp: 0, rank: "NOVICE" }],

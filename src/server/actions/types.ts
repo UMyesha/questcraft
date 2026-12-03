@@ -4,3 +4,14 @@ export interface FormState {
 }
 
 export const NO_ERROR: FormState = { error: null };
+
+/**
+ * What a mutation returns to the client.
+ *
+ * The error carries a stable `code` for the UI to branch on and a sentence for
+ * the player to read, rather than a Prisma error or a stack trace. Nothing in
+ * here ever leaks a database detail.
+ */
+export type ActionResult<T> =
+  | { readonly ok: true; readonly data: T }
+  | { readonly ok: false; readonly code: string; readonly error: string };

@@ -1,6 +1,6 @@
 import type { WorldSnapshot } from "@/domain/world/snapshot.types";
 import type { InteractableKind } from "@/game/bridge/types";
-import { QuestLogPanel } from "./QuestLogPanel";
+import { QuestLogPanel, type QuestControls } from "./QuestLogPanel";
 import {
   BossTrialsPanel,
   CampaignStatusPanel,
@@ -25,13 +25,22 @@ export const OVERLAY_TITLES: Readonly<Record<InteractableKind, string>> = {
 export function OverlayBody({
   kind,
   snapshot,
+  controls,
 }: {
   kind: InteractableKind;
   snapshot: WorldSnapshot;
+  /** Absent in a read-only render; the Quest Board is the only mutable view. */
+  controls?: QuestControls;
 }) {
   switch (kind) {
     case "QUEST_BOARD":
-      return <QuestLogPanel quests={snapshot.quests} regions={snapshot.regions} />;
+      return (
+        <QuestLogPanel
+          quests={snapshot.quests}
+          regions={snapshot.regions}
+          {...(controls ? { controls } : {})}
+        />
+      );
     case "GUILD_MASTER":
       return (
         <CampaignStatusPanel

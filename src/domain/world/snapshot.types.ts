@@ -41,6 +41,18 @@ export interface QuestSnapshot {
   readonly progress: QuestProgressStatus | null;
   readonly availability: Availability;
   readonly displayState: QuestDisplayState;
+  /** What must be attested to turn the quest in. */
+  readonly acceptanceCriteria: readonly string[];
+  /*
+   * Affordances, derived by the state machine itself (see world/questFields.ts).
+   * They travel in the snapshot so the client can decide what to RENDER without
+   * deciding what is ALLOWED — the server re-validates every one of them anyway.
+   */
+  readonly canStart: boolean;
+  readonly canResume: boolean;
+  readonly canComplete: boolean;
+  readonly canAbandon: boolean;
+  readonly isTracked: boolean;
 }
 
 export interface RegionSnapshot {

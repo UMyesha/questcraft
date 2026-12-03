@@ -26,6 +26,25 @@ export type QuestKind = (typeof QUEST_KINDS)[number];
 export const QUEST_PROGRESS_STATUSES = ["IN_PROGRESS", "COMPLETED", "ABANDONED"] as const;
 export type QuestProgressStatus = (typeof QUEST_PROGRESS_STATUSES)[number];
 
+/**
+ * Ledger vocabulary. Character XP and skill XP are separate rows so each total
+ * stays independently auditable: one row counting toward both would make
+ * character XP unverifiable.
+ */
+export const XP_TARGETS = ["CHARACTER", "SKILL"] as const;
+export type XpTarget = (typeof XP_TARGETS)[number];
+
+/** Why an award happened. `CORRECTION` is the only reason a row may be negative. */
+export const XP_REASONS = [
+  "QUEST_COMPLETED",
+  "BOSS_DEFEATED",
+  "CHAIN_COMPLETED",
+  "REGION_CLEARED",
+  "CAMPAIGN_CLEARED",
+  "CORRECTION",
+] as const;
+export type XpReason = (typeof XP_REASONS)[number];
+
 /** Exhaustiveness guard: adding an enum member becomes a compile error at every switch. */
 export function assertNever(value: never, message = "Unexpected value"): never {
   throw new Error(`${message}: ${JSON.stringify(value)}`);

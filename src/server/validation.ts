@@ -46,6 +46,38 @@ export const hubPositionSchema = z.object({
   tileY: z.number().int().min(0).max(HUB_MAP_HEIGHT - 1),
 });
 
+/*
+ * Quest mutations.
+ *
+ * Note what is NOT here: no XP, no level, no rank, no idempotency key, no
+ * version the client chose for itself. Those are server-derived, so there is no
+ * schema for them to arrive through — the boundary is structural, not a check
+ * someone has to remember to write.
+ */
+const idSchema = z.string().trim().min(1).max(64);
+
+export const questIdSchema = z.object({ questId: idSchema });
+
+export const trackQuestSchema = z.object({
+  /** Null clears the selection. */
+  questId: idSchema.nullable(),
+});
+
+export const completeQuestSchema = z.object({
+  questId: idSchema,
+  /** Which acceptance criteria the player attests to; the server checks them. */
+  criteriaChecked: z.array(z.string().min(1).max(200)).max(20).default([]),
+  /**
+   * The version the client last saw, for optimistic concurrency. Optional: a
+   * client that omits it still cannot bypass any rule, it simply does not get
+   * conflict detection.
+   */
+  expectedVersion: z.number().int().min(0).max(1_000_000).optional(),
+});
+
 export type SignUpInput = z.infer<typeof signUpSchema>;
 export type CreateCharacterInput = z.infer<typeof createCharacterSchema>;
 export type HubPositionInput = z.infer<typeof hubPositionSchema>;
+export type QuestIdInput = z.infer<typeof questIdSchema>;
+export type TrackQuestInput = z.infer<typeof trackQuestSchema>;
+export type CompleteQuestInput = z.infer<typeof completeQuestSchema>;

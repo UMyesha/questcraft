@@ -1,9 +1,13 @@
 import { expect, type Page } from "@playwright/test";
+import { createQuestLoopCampaign, type QuestLoopCampaign } from "../support/campaignFixture";
+import { db } from "../support/db";
 
 /**
  * Shared E2E helpers. Not a spec file: Playwright forbids test files importing
  * one another.
  */
+
+export { db, type QuestLoopCampaign };
 
 export const E2E_PASSWORD = "a-sufficiently-long-password";
 
@@ -83,6 +87,10 @@ export interface HubState {
   trackedText: string;
   /** False while an overlay holds the keyboard. */
   keyboardEnabled: boolean | null;
+  /** The drawn fill of the HUD's XP bar, in [0, 1]. */
+  xpFill: number;
+  /** True while UIScene is working through its celebration queue. */
+  playingFx: boolean;
 }
 
 export async function hubState(page: Page): Promise<HubState | null> {
@@ -105,6 +113,8 @@ export async function hubState(page: Page): Promise<HubState | null> {
           promptLabel?: { text: string };
           levelLabel?: { text: string };
           trackedLabel?: { text: string };
+          xpFill?: number;
+          playing?: boolean;
         }
       | undefined;
     if (!hub?.player || !ui?.promptLabel || !ui.promptKey || !ui.levelLabel) return null;
@@ -120,8 +130,68 @@ export async function hubState(page: Page): Promise<HubState | null> {
       levelText: ui.levelLabel.text,
       trackedText: ui.trackedLabel?.text ?? "",
       keyboardEnabled: hub.input.keyboard?.enabled ?? null,
+      xpFill: ui.xpFill ?? 0,
+      playingFx: ui.playing ?? false,
     };
   });
+}
+
+/**
+ * A fresh account with a real campaign.
+ *
+ * Phase 6 builds campaigns through the product; until then the test plants one
+ * directly, which also gives every spec its own world — the seeded demo
+ * account is shared, and these specs mutate what they touch.
+ */
+export async function enterHubWithCampaign(
+  page: Page,
+): Promise<{ email: string; world: QuestLoopCampaign; characterId: string }> {
+  const email = await signUpAndAwaken(page);
+  const character = await db.character.findFirstOrThrow({
+    where: { user: { email } },
+    select: { id: true },
+  });
+  const world = await createQuestLoopCampaign(character.id);
+
+  // /play is a Server Component, so the new campaign arrives on the next load.
+  await page.reload();
+  await expect(page.locator("canvas")).toHaveCount(1);
+  await waitForHub(page);
+
+  return { email, world, characterId: character.id };
+}
+
+/** The ledger as the database holds it — the only authority worth asserting. */
+export async function ledgerOf(characterId: string): Promise<{
+  rows: number;
+  totalXp: number;
+  level: number;
+}> {
+  const [rows, character] = await Promise.all([
+    db.xpEntry.count({ where: { characterId } }),
+    db.character.findUniqueOrThrow({
+      where: { id: characterId },
+      select: { totalXp: true, level: true },
+    }),
+  ]);
+  return { rows, totalXp: character.totalXp, level: character.level };
+}
+
+/**
+ * Fails with the Guild's own refusal rather than with a timeout on some
+ * attribute that never changed, which is far easier to act on.
+ */
+export async function expectNoQuestError(page: Page): Promise<void> {
+  const refusals = await page.getByTestId("quest-error").allInnerTexts();
+  expect(refusals, "the Guild refused the mutation").toEqual([]);
+}
+
+/** Walks to the Quest Board and opens it. */
+export async function openQuestBoard(page: Page): Promise<void> {
+  await teleport(page, 16, 13);
+  await expect.poll(async () => (await hubState(page))?.promptKeyVisible ?? false).toBe(true);
+  await page.keyboard.press("KeyE");
+  await expect(page.getByTestId("quest-log")).toBeVisible();
 }
 
 /** Waits for the Hub scene itself — the loading flask is also non-blank. */

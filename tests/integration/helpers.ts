@@ -1,7 +1,45 @@
-import { PrismaClient } from "@prisma/client";
+import { expect } from "vitest";
+import type { WorldPatch } from "@/domain/world/snapshot.types";
+import type { QuestResult } from "@/server/services/questService";
+import { auditCharacter } from "@/server/services/auditService";
 import { hashPassword } from "@/server/password";
+import { db } from "../support/db";
 
-export const db = new PrismaClient();
+export { db };
+export {
+  createQuestLoopCampaign,
+  type QuestLoopCampaign,
+} from "../support/campaignFixture";
+
+/**
+ * The reconciliation gate. Every progression scenario ends with this: if the
+ * projections ever stop matching the append-only ledger, the test that caused
+ * it fails, naming the drift.
+ */
+export async function expectLedgerConsistent(characterId: string): Promise<void> {
+  const audit = await auditCharacter(characterId);
+  expect(audit.drift, `ledger drift for ${characterId}`).toEqual([]);
+  expect(audit.consistent).toBe(true);
+}
+
+/** Audits every character in the database — used from `afterEach`. */
+export async function expectEveryLedgerConsistent(): Promise<void> {
+  const characters = await db.character.findMany({ select: { id: true } });
+  for (const character of characters) await expectLedgerConsistent(character.id);
+}
+
+/** Both accept a promise, so a forgotten `await` cannot silently pass. */
+export async function expectOk(result: QuestResult | Promise<QuestResult>): Promise<WorldPatch> {
+  const settled = await result;
+  if (!settled.ok) throw new Error(`expected ok, got ${settled.error}`);
+  return settled.value;
+}
+
+export async function expectErr(result: QuestResult | Promise<QuestResult>): Promise<string> {
+  const settled = await result;
+  if (settled.ok) throw new Error("expected an error, got a patch");
+  return settled.error;
+}
 
 /**
  * Wipes everything game-related. User and Trophy are the only roots: every other

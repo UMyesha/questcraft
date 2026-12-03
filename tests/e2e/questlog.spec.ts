@@ -80,11 +80,21 @@ test.describe("The Quest Log", () => {
     await expect(boss.locator(".qc-quest__title")).toHaveText("Trial: Build a CLI Adventure");
   });
 
-  test("offers no way to change anything yet", async ({ page }) => {
+  test("offers a control only where the engine allows the transition", async ({ page }) => {
     await open(page, QUEST_BOARD);
-    // Phase 4 is read-only: CLOSE is the only button in the frame.
-    await expect(page.getByRole("dialog").locator("button")).toHaveCount(1);
-    await expect(page.getByRole("dialog")).not.toContainText("Accept");
+
+    // `variables` has no prerequisites, so it can be accepted.
+    await expect(page.getByTestId("accept-qst_python-path_variables")).toBeVisible();
+
+    // Everything sealed offers nothing — and this test never clicks, so the
+    // seeded demo account is left exactly as it was found.
+    for (const sealed of ["conditionals", "loops", "functions"]) {
+      await expect(
+        page.getByTestId(`accept-qst_python-path_${sealed}`),
+        `${sealed} must offer nothing`,
+      ).toHaveCount(0);
+    }
+    await expect(page.locator('li.qc-quest[data-state="SEALED"] button')).toHaveCount(0);
   });
 });
 

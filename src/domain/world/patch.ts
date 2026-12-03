@@ -9,7 +9,8 @@
  * The input snapshot is never mutated.
  */
 import { err, ok, type Result } from "../result";
-import { displayStateFor } from "../quests/view";
+import type { CampaignStatus } from "../types";
+import { refreshQuestSnapshots } from "./questFields";
 import type {
   MasterySnapshot,
   QuestSnapshot,
@@ -33,22 +34,21 @@ function mergeIds(existing: readonly string[], added: readonly string[]): string
 function mergeQuests(
   existing: readonly QuestSnapshot[],
   patch: WorldPatch,
+  campaignStatus: CampaignStatus,
+  trackedQuestId: string | null,
 ): QuestSnapshot[] {
-  if (patch.quests.length === 0) return [...existing];
   const updates = new Map(patch.quests.map((entry) => [entry.questId, entry]));
   // Quests absent from the snapshot are ignored: the snapshot is authoritative
   // about which quests exist, and a patch naming an unknown one means the client
   // is stale and should refetch rather than invent a quest with no title.
-  return existing.map((quest) => {
+  const merged = existing.map((quest) => {
     const update = updates.get(quest.questId);
     if (!update) return quest;
-    return {
-      ...quest,
-      progress: update.progress,
-      availability: update.availability,
-      displayState: displayStateFor(update.progress, update.availability),
-    };
+    return { ...quest, progress: update.progress, availability: update.availability };
   });
+  // Every quest is re-derived, not only the updated ones: the tracked selection
+  // and the campaign's status change what is actionable across the board.
+  return refreshQuestSnapshots(merged, { campaignStatus, trackedQuestId });
 }
 
 function mergeMastery(
@@ -80,19 +80,23 @@ export function applyWorldPatch(
   const unlockedRegions = new Set(unlockedRegionIds);
   const unlockedSkills = new Set(unlockedSkillIds);
 
+  const trackedQuestId =
+    patch.trackedQuestId === undefined ? snapshot.character.trackedQuestId : patch.trackedQuestId;
+  const campaign =
+    snapshot.campaign && patch.campaignCompleted
+      ? { ...snapshot.campaign, status: "COMPLETED" as const }
+      : snapshot.campaign;
+
   return ok({
     character: {
       ...snapshot.character,
       level: patch.level.after,
       totalXp: patch.xp.total,
-      trackedQuestId:
-        patch.trackedQuestId === undefined ? snapshot.character.trackedQuestId : patch.trackedQuestId,
+      trackedQuestId,
     },
-    campaign:
-      snapshot.campaign && patch.campaignCompleted
-        ? { ...snapshot.campaign, status: "COMPLETED" as const }
-        : snapshot.campaign,
-    quests: mergeQuests(snapshot.quests, patch),
+    campaign,
+    // No campaign means nothing is actionable; it also means there are no quests.
+    quests: mergeQuests(snapshot.quests, patch, campaign?.status ?? "ARCHIVED", trackedQuestId),
     // Unlocking is monotonic, which keeps this idempotent on replay.
     regions: snapshot.regions.map((region) =>
       region.unlocked || !unlockedRegions.has(region.id) ? region : { ...region, unlocked: true },

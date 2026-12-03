@@ -36,7 +36,15 @@ export interface InteractableRef {
   readonly tileY: number;
 }
 
-export type FxKind = "XP_GAIN" | "LEVEL_UP" | "QUEST_COMPLETE" | "REGION_UNLOCK" | "SKILL_RANK_UP";
+export type FxKind =
+  | "QUEST_COMPLETE"
+  | "XP_GAIN"
+  | "SKILL_RANK_UP"
+  | "QUEST_READY"
+  | "LEVEL_UP"
+  | "CAMPAIGN_CLEARED"
+  /** Reserved for the Phase 7 portal choreography; nothing plays it yet. */
+  | "REGION_UNLOCK";
 
 /** Phaser → React. Things that happened. */
 export type GameEvent =

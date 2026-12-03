@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Availability } from "../quests/availability";
+import { questSnapshot } from "./fixtures";
 import { applyWorldPatch } from "./patch";
 import { emptyPatch, hasCelebration, levelUpIn, type WorldPatch, type WorldSnapshot } from "./snapshot.types";
 
@@ -13,8 +14,11 @@ const snapshot = (): WorldSnapshot => ({
   character: { id: "c1", name: "Hero", level: 2, totalXp: 150, trackedQuestId: "q1", hubTileX: 20, hubTileY: 18 },
   campaign: { id: "camp1", title: "The Python Path", status: "ACTIVE" },
   quests: [
-    { questId: "q1", title: "Variables & Types", kind: "STANDARD", regionId: "r1", progress: "IN_PROGRESS", availability: AVAILABLE, displayState: "ACCEPTED" },
-    { questId: "q2", title: "Loops", kind: "BOSS", regionId: "r1", progress: null, availability: LOCKED, displayState: "SEALED" },
+    questSnapshot(
+      { questId: "q1", title: "Variables & Types", progress: "IN_PROGRESS", acceptanceCriteria: ["read it"] },
+      { trackedQuestId: "q1" },
+    ),
+    questSnapshot({ questId: "q2", title: "Loops", kind: "BOSS", availability: LOCKED }, { trackedQuestId: "q1" }),
   ],
   regions: [
     { id: "r1", title: "Forgotten Syntax", orderIndex: 0, unlocked: true },

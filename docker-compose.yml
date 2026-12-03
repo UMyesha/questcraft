@@ -4,6 +4,19 @@ services:
   postgres:
     image: postgres:17-alpine
     container_name: questcraft-postgres
+    # Quest completion runs at Serializable isolation, where PostgreSQL tracks
+    # predicate locks per tuple only up to `max_pred_locks_per_page` (2 by
+    # default!) and then escalates to a PAGE lock. Early on, every row of
+    # QuestProgress and SkillMastery shares one page, so reading one character's
+    # three progress rows locks every other character's rows too, and unrelated
+    # players' completions abort each other with 40001 for no real reason.
+    # Raising the budget keeps the locks at tuple granularity, which is what the
+    # bounded retry is meant to be absorbing — genuine conflicts, not artefacts
+    # of a small table.
+    command: >
+      postgres
+      -c max_pred_locks_per_transaction=512
+      -c max_pred_locks_per_page=256
     environment:
       POSTGRES_USER: questcraft
       POSTGRES_PASSWORD: questcraft

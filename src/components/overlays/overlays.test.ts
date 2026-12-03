@@ -2,10 +2,12 @@ import { createElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { Availability } from "@/domain/quests/availability";
+import { questSnapshot } from "@/domain/world/fixtures";
+import type { QuestFacts } from "@/domain/world/questFields";
 import type { WorldSnapshot } from "@/domain/world/snapshot.types";
 import { INTERACTABLE_KINDS } from "@/game/bridge/types";
 import { OVERLAY_TITLES, OverlayBody } from "./OverlayBody";
-import { QuestLogPanel } from "./QuestLogPanel";
+import { QuestLogPanel, type QuestControls } from "./QuestLogPanel";
 import {
   BossTrialsPanel,
   CampaignStatusPanel,
@@ -19,21 +21,23 @@ import {
  * They are pure functions of the server-built snapshot, which is exactly what
  * makes that possible.
  */
-const AVAILABLE: Availability = { kind: "AVAILABLE" };
 const LOCKED: Availability = {
   kind: "LOCKED",
   unmet: [{ kind: "QUEST", questId: "q1", title: "Variables & Types" }],
 };
 
+const quest = (facts: Partial<QuestFacts> & Pick<QuestFacts, "questId">) =>
+  questSnapshot(facts, { campaignStatus: "ACTIVE", trackedQuestId: "q2" });
+
 const snapshot: WorldSnapshot = {
   character: { id: "c1", name: "Nin", level: 3, totalXp: 450, trackedQuestId: "q2", hubTileX: 20, hubTileY: 18 },
   campaign: { id: "camp1", title: "The Python Path", status: "ACTIVE" },
   quests: [
-    { questId: "q1", title: "Variables & Types", kind: "STANDARD", regionId: "r1", progress: "COMPLETED", availability: AVAILABLE, displayState: "CLEARED" },
-    { questId: "q2", title: "Loops", kind: "STANDARD", regionId: "r1", progress: "IN_PROGRESS", availability: AVAILABLE, displayState: "ACCEPTED" },
-    { questId: "q3", title: "Build a CLI Adventure", kind: "BOSS", regionId: "r1", progress: null, availability: LOCKED, displayState: "SEALED" },
-    { questId: "q4", title: "Lists", kind: "STANDARD", regionId: "r2", progress: null, availability: AVAILABLE, displayState: "READY" },
-    { questId: "q5", title: "Abandoned Road", kind: "STANDARD", regionId: "r2", progress: "ABANDONED", availability: AVAILABLE, displayState: "FORSAKEN" },
+    quest({ questId: "q1", title: "Variables & Types", progress: "COMPLETED" }),
+    quest({ questId: "q2", title: "Loops", progress: "IN_PROGRESS", acceptanceCriteria: ["Write a loop", "Run it"] }),
+    quest({ questId: "q3", title: "Build a CLI Adventure", kind: "BOSS", availability: LOCKED }),
+    quest({ questId: "q4", title: "Lists", regionId: "r2" }),
+    quest({ questId: "q5", title: "Abandoned Road", regionId: "r2", progress: "ABANDONED" }),
   ],
   regions: [
     { id: "r1", title: "Forgotten Syntax", orderIndex: 0, unlocked: true },
@@ -85,6 +89,114 @@ describe("QuestLogPanel", () => {
 
   it("handles a world with no campaign", () => {
     expect(render(createElement(QuestLogPanel, { quests: [], regions: [] }))).toContain("Guild Master");
+  });
+});
+
+describe("QuestLogPanel controls", () => {
+  const controls: QuestControls = {
+    pendingQuestId: null,
+    onAccept: () => {},
+    onAbandon: () => {},
+    onTrack: () => {},
+    onComplete: () => {},
+  };
+
+  const withControls = (facts: Parameters<typeof quest>[0], campaignStatus: "ACTIVE" | "COMPLETED" = "ACTIVE") =>
+    render(
+      createElement(QuestLogPanel, {
+        quests: [questSnapshot(facts, { campaignStatus, trackedQuestId: "q2" })],
+        regions: [{ id: "r1", title: "Forgotten Syntax", orderIndex: 0, unlocked: true }],
+        controls,
+      }),
+    );
+
+  it("offers ACCEPT on a quest the engine says is startable", () => {
+    const markup = withControls({ questId: "ready", title: "Lists" });
+    expect(markup).toContain('data-testid="accept-ready"');
+    expect(markup).toContain("ACCEPT");
+  });
+
+  it("offers nothing at all on a sealed quest", () => {
+    const markup = withControls({ questId: "sealed", availability: LOCKED });
+    expect(markup).not.toContain("<button");
+  });
+
+  it("offers nothing on a cleared quest — COMPLETED is terminal", () => {
+    const markup = withControls({ questId: "done", progress: "COMPLETED" });
+    expect(markup).not.toContain("<button");
+  });
+
+  it("offers RESUME, not ACCEPT, on an abandoned quest", () => {
+    const markup = withControls({ questId: "gone", progress: "ABANDONED" });
+    expect(markup).toContain('data-testid="accept-gone"');
+    expect(markup).toContain("RESUME");
+    expect(markup).not.toContain(">ACCEPT<");
+  });
+
+  it("offers the criteria checklist, COMPLETE, ABANDON and TRACK once accepted", () => {
+    const markup = withControls({
+      questId: "mine",
+      progress: "IN_PROGRESS",
+      acceptanceCriteria: ["Write a loop", "Run it"],
+    });
+    expect(markup).toContain('data-testid="criteria-mine"');
+    expect(markup).toContain("Write a loop");
+    expect(markup).toContain('data-testid="complete-mine"');
+    expect(markup).toContain('data-testid="abandon-mine"');
+    expect(markup).toContain('data-testid="track-mine"');
+  });
+
+  /** The opening tag of one button, whatever order React emitted attributes in. */
+  const buttonTag = (markup: string, testId: string): string =>
+    new RegExp(`<button[^>]*data-testid="${testId}"[^>]*>`).exec(markup)?.[0] ?? "";
+
+  it("starts with COMPLETE disabled, because nothing has been attested yet", () => {
+    const markup = withControls({
+      questId: "mine",
+      progress: "IN_PROGRESS",
+      acceptanceCriteria: ["Write a loop"],
+    });
+    // The server re-checks regardless; this is so the player is told why.
+    expect(buttonTag(markup, "complete-mine")).toContain("disabled");
+    expect(markup).toContain("Every requirement must be met");
+  });
+
+  it("enables COMPLETE immediately for a quest with no criteria to attest", () => {
+    const markup = withControls({ questId: "mine", progress: "IN_PROGRESS", acceptanceCriteria: [] });
+    expect(buttonTag(markup, "complete-mine")).not.toContain("disabled");
+  });
+
+  it("marks the tracked quest and does not offer to track it again", () => {
+    const markup = withControls({ questId: "q2", progress: "IN_PROGRESS" });
+    expect(markup).toContain('data-tracked="true"');
+    expect(markup).toContain("TRACKED");
+    expect(markup).not.toContain('data-testid="track-q2"');
+  });
+
+  it("offers nothing once the campaign is closed", () => {
+    // The state machine denies every transition for a non-ACTIVE campaign, so
+    // no amount of rendering can produce a control here.
+    const markup = withControls({ questId: "ready" }, "COMPLETED");
+    expect(markup).not.toContain("<button");
+  });
+
+  it("locks every row while a request is in flight", () => {
+    const markup = render(
+      createElement(QuestLogPanel, {
+        quests: [questSnapshot({ questId: "a" }), questSnapshot({ questId: "b" })],
+        regions: [{ id: "r1", title: "Region", orderIndex: 0, unlocked: true }],
+        controls: { ...controls, pendingQuestId: "a" },
+      }),
+    );
+    expect(markup.match(/disabled/g) ?? []).toHaveLength(2);
+  });
+
+  it("renders no controls at all without them — the Phase 4 read-only view", () => {
+    const markup = render(
+      createElement(QuestLogPanel, { quests: snapshot.quests, regions: snapshot.regions }),
+    );
+    expect(markup).not.toContain("<button");
+    expect(markup).not.toContain("<input");
   });
 });
 

@@ -256,3 +256,148 @@ body {
 .qc-empty {
   color: var(--qc-ui-text-muted);
 }
+
+.qc-overlay__error {
+  margin: 0;
+  padding: 0.4rem 1rem;
+  border-top: 3px solid var(--qc-state-danger);
+  background-color: var(--qc-ui-panel-shade);
+  color: var(--qc-ui-text);
+  font-size: 0.7rem;
+}
+
+/* ── Quest mutations ────────────────────────────────────────────────────── */
+
+.qc-quest__tracked {
+  color: var(--qc-accent-gold);
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+}
+
+.qc-quest__controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 0.35rem 0 0 0.75rem;
+}
+
+/*
+ * A pixel button: a flat palette fill, a hard border, and a hard offset shadow
+ * that collapses on press. No gradient, no blur, no rounded corner — those read
+ * as a web form sitting on top of a game.
+ */
+.qc-btn {
+  border: 2px solid var(--qc-ui-border);
+  background-color: var(--qc-ui-panel-shade);
+  color: var(--qc-ui-text);
+  box-shadow: 2px 2px 0 0 var(--qc-ui-shadow);
+  padding: 0.15rem 0.5rem;
+  font: inherit;
+  font-size: 0.7rem;
+  letter-spacing: 0.1em;
+  cursor: pointer;
+}
+
+.qc-btn--primary {
+  background-color: var(--qc-accent-gold);
+}
+
+.qc-btn--quiet {
+  color: var(--qc-ui-text-muted);
+}
+
+.qc-btn:hover:not(:disabled) {
+  background-color: var(--qc-accent-gold-dark);
+}
+
+.qc-btn:active:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: none;
+}
+
+.qc-btn:disabled {
+  background-color: var(--qc-ui-panel-shade);
+  color: var(--qc-state-locked);
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+.qc-btn:focus-visible {
+  outline: 2px solid var(--qc-accent-arcane);
+  outline-offset: 2px;
+}
+
+.qc-criteria {
+  margin: 0.4rem 0 0 0.75rem;
+}
+
+.qc-criteria__list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  font-size: 0.75rem;
+}
+
+.qc-criteria__item label {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.4rem;
+  cursor: pointer;
+}
+
+.qc-criteria__item input {
+  margin-top: 0.2rem;
+  accent-color: var(--qc-accent-gold);
+}
+
+.qc-criteria__hint {
+  margin: 0.25rem 0 0;
+  color: var(--qc-ui-text-muted);
+  font-size: 0.65rem;
+}
+
+/* ── The payoff ─────────────────────────────────────────────────────────── */
+
+/*
+ * No scrim and nothing clickable: the celebration sits at the bottom of the
+ * screen while the floating XP, the bar and the level-up play IN the canvas,
+ * which the player has to be able to see.
+ */
+.qc-celebration {
+  position: fixed;
+  inset: auto 0 0 0;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  pointer-events: none;
+  z-index: 10;
+}
+
+.qc-celebration__bar {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.35rem 0.9rem;
+  background-color: var(--qc-ui-panel);
+  color: var(--qc-ui-text);
+  border: 3px solid var(--qc-accent-gold);
+  box-shadow: 4px 4px 0 0 var(--qc-ui-shadow);
+  font-size: 0.8rem;
+  letter-spacing: 0.1em;
+}
+
+.qc-celebration__xp {
+  color: var(--qc-accent-gold-dark);
+}
+
+.qc-celebration__level {
+  color: var(--qc-accent-arcane);
+}
+
+.qc-celebration__rank {
+  color: var(--qc-rarity-rare);
+}
+
+.qc-celebration__campaign {
+  color: var(--qc-state-success);
+}
