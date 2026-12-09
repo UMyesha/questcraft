@@ -105,6 +105,12 @@ model Character {
   /// A selection, not a quest state.
   trackedQuestId String?
 
+  /// Monotonic world revision. Every mutation that changes what the client
+  /// renders (a quest transition, a tracked-quest change, a new campaign) bumps
+  /// it in the same transaction, and every snapshot and patch carries it, so a
+  /// late response can be recognised as older than what the client already has.
+  revision Int @default(0)
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -140,25 +146,67 @@ enum GenerationStatus {
   FAILED
 }
 
+/// One logical "forge me a campaign" request. Written BEFORE any provider runs,
+/// so an interrupted generation is still on record. PENDING → READY | FAILED;
+/// both terminal states are final and every transition is a guarded update.
 model CampaignGeneration {
   id          String           @id @default(cuid())
   userId      String
+  /// Client-chosen per logical submission; a retried or double-clicked request
+  /// carries the same id, so it is one generation and one unit of quota.
+  requestId   String
   goalText    String
   status      GenerationStatus @default(PENDING)
+  /// The last pipeline stage reached — what a reconnecting client is shown.
+  stage       String           @default("QUEUED")
+  /// The source that produced the ACCEPTED campaign (READY only).
   source      CampaignSource?
   model       String?
   rawOutput   Json?
+  /// Sanitized: repair notes and the player-facing message, never a stack trace.
   diagnostics Json?
   campaignId  String?          @unique
+  /// A stable error code (FAILED only), never provider text.
   error       String?
   createdAt   DateTime         @default(now())
   completedAt DateTime?
 
-  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  campaign Campaign? @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  user     User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  campaign Campaign?           @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  attempts GenerationAttempt[]
 
+  @@unique([userId, requestId])
   /// Also powers the daily generation quota count.
   @@index([userId, createdAt])
+  // At most one PENDING generation per user is a PARTIAL unique index — see the
+  // hand-edited migration SQL.
+}
+
+enum AttemptOutcome {
+  ACCEPTED
+  REJECTED
+  ERRORED
+  TIMED_OUT
+}
+
+/// Evidence of every provider that ran for a generation, in order. An LLM that
+/// timed out followed by a template that succeeded is two rows here and one
+/// READY generation with source TEMPLATE — no ambiguous status anywhere.
+model GenerationAttempt {
+  id           String         @id @default(cuid())
+  generationId String
+  ordinal      Int
+  source       CampaignSource
+  model        String?
+  outcome      AttemptOutcome
+  /// A stable reason code (e.g. "timeout", "gate:structural"), never raw provider text.
+  reason       String?
+  durationMs   Int
+  createdAt    DateTime       @default(now())
+
+  generation CampaignGeneration @relation(fields: [generationId], references: [id], onDelete: Cascade)
+
+  @@unique([generationId, ordinal])
 }
 
 model Campaign {

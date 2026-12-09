@@ -69,6 +69,43 @@ function mergeMastery(
   return merged;
 }
 
+/**
+ * Whether a patch that has just arrived should be applied.
+ *
+ * Absolute values make an identical replay harmless, but they do not make an
+ * OLD patch harmless: a slow response from an earlier mutation, landing after a
+ * newer one, would put back an older XP total, revert a quest, or — after a
+ * campaign turnover — touch a campaign the player no longer has. So every patch
+ * carries the character's world revision (bumped by the server in the same
+ * transaction as the writes) and the campaign it belongs to:
+ *
+ *  - another character or another campaign → FOREIGN, dropped;
+ *  - not newer than what the client has → STALE, dropped (and, since nothing is
+ *    applied, nothing celebrates);
+ *  - exactly one newer → APPLY;
+ *  - more than one newer → the client missed an update (another tab, say):
+ *    APPLY what is absolute, then RESYNC from a fresh snapshot.
+ */
+export type PatchDisposition = "APPLY" | "APPLY_AND_RESYNC" | "STALE" | "FOREIGN";
+
+export function patchDisposition(snapshot: WorldSnapshot, patch: WorldPatch): PatchDisposition {
+  if (snapshot.character.id !== patch.characterId) return "FOREIGN";
+  if ((snapshot.campaign?.id ?? null) !== patch.campaignId) return "FOREIGN";
+  if (patch.revision <= snapshot.revision) return "STALE";
+  return patch.revision === snapshot.revision + 1 ? "APPLY" : "APPLY_AND_RESYNC";
+}
+
+/**
+ * Whether a freshly loaded snapshot should replace the one the client holds. A
+ * snapshot is a complete read, so it wins unless it is provably older than what
+ * is already shown — a late load must not roll the world back.
+ */
+export function shouldReplaceSnapshot(current: WorldSnapshot | null, incoming: WorldSnapshot): boolean {
+  if (!current) return true;
+  if (current.character.id !== incoming.character.id) return true;
+  return incoming.revision >= current.revision;
+}
+
 export function applyWorldPatch(
   snapshot: WorldSnapshot,
   patch: WorldPatch,
@@ -88,6 +125,8 @@ export function applyWorldPatch(
       : snapshot.campaign;
 
   return ok({
+    // Never moves backwards, so applying an old patch cannot rewind the clock.
+    revision: Math.max(snapshot.revision, patch.revision),
     character: {
       ...snapshot.character,
       level: patch.level.after,

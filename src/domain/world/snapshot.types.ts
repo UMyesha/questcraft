@@ -77,6 +77,12 @@ export interface MasterySnapshot {
 }
 
 export interface WorldSnapshot {
+  /**
+   * The character's world revision when this snapshot was read. Every mutation
+   * bumps it in the same transaction as its writes, so the client can tell an
+   * older answer from a newer one (see `patchDisposition`).
+   */
+  readonly revision: number;
   readonly character: CharacterSnapshot;
   readonly campaign: CampaignSnapshot | null;
   readonly quests: readonly QuestSnapshot[];
@@ -102,6 +108,13 @@ export interface QuestPatchEntry {
 
 export interface WorldPatch {
   readonly characterId: string;
+  /** The campaign this patch is about; a patch for any other campaign is foreign. */
+  readonly campaignId: string | null;
+  /**
+   * The world revision AFTER this mutation. A replay reports the current
+   * revision. The client applies a patch only if it is newer than what it has.
+   */
+  readonly revision: number;
   readonly xp: { readonly gained: number; readonly total: number };
   readonly level: { readonly before: number; readonly after: number };
   readonly mastery: readonly MasteryPatchEntry[];
@@ -116,9 +129,17 @@ export interface WorldPatch {
 }
 
 /** A patch that changes nothing, for services that must still return one. */
-export function emptyPatch(characterId: string, level: number, totalXp: number): WorldPatch {
+export function emptyPatch(
+  characterId: string,
+  level: number,
+  totalXp: number,
+  revision = 0,
+  campaignId: string | null = null,
+): WorldPatch {
   return {
     characterId,
+    campaignId,
+    revision,
     xp: { gained: 0, total: totalXp },
     level: { before: level, after: level },
     mastery: [],

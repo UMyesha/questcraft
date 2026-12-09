@@ -71,6 +71,8 @@ export interface WorldFacts {
     readonly trackedQuestId: string | null;
     readonly hubTileX: number;
     readonly hubTileY: number;
+    /** The world revision; see WorldSnapshot.revision. */
+    readonly revision: number;
   };
   readonly campaign: { readonly id: string; readonly title: string; readonly status: "DRAFT" | "ACTIVE" | "COMPLETED" | "ARCHIVED" } | null;
   readonly quests: readonly QuestFactRow[];
@@ -286,6 +288,7 @@ export async function loadMutableFacts(
       trackedQuestId: true,
       hubTileX: true,
       hubTileY: true,
+      revision: true,
     },
   });
   if (!character) return null;
@@ -293,7 +296,14 @@ export async function loadMutableFacts(
   const [campaign, progressRows, masteryRows] = await Promise.all([
     campaignId === null
       ? Promise.resolve(null)
-      : client.campaign.findUnique({ where: { id: campaignId }, select: { status: true } }),
+      : // Re-scoped to THIS character inside the transaction: a graph read
+        // earlier, outside it, only counts if the campaign it describes is
+        // still this character's. Campaign identity is immutable at the
+        // database level, so a match here cannot go stale mid-transaction.
+        client.campaign.findFirst({
+          where: { id: campaignId, characterId: character.id },
+          select: { status: true },
+        }),
     client.questProgress.findMany({
       where: { characterId: character.id },
       select: { id: true, questId: true, status: true, version: true, criteriaChecked: true },
@@ -415,6 +425,7 @@ export function toWorldSnapshot(facts: WorldFacts): WorldSnapshot {
   }));
 
   return {
+    revision: facts.character.revision,
     character: {
       id: facts.character.id,
       name: facts.character.name,

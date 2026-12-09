@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 import type { WorldSnapshot } from "@/domain/world/snapshot.types";
 import { gameCommands } from "./bridge/bus";
-import { worldStore } from "./bridge/worldStore";
+import { selectSnapshot, useWorld, worldStore } from "./bridge/worldStore";
 import { isDebugHandleEnabled } from "./debugHandle";
 import { GameEventBridge } from "./GameEventBridge";
 
@@ -49,7 +49,9 @@ export function GameShell({ snapshot }: { snapshot: WorldSnapshot }) {
  * It exposes only presentational world values — never credentials, tokens, or
  * server-only metadata.
  */
-function WorldSnapshotProbe({ snapshot }: { snapshot: WorldSnapshot }) {
+function WorldSnapshotProbe({ snapshot: initial }: { snapshot: WorldSnapshot }) {
+  // The store, not the page prop: after a forge the world is re-read in place.
+  const snapshot = useWorld(selectSnapshot) ?? initial;
   if (!isDebugHandleEnabled()) return null;
   return (
     <div
@@ -61,6 +63,8 @@ function WorldSnapshotProbe({ snapshot }: { snapshot: WorldSnapshot }) {
       data-hub-tile-x={snapshot.character.hubTileX}
       data-hub-tile-y={snapshot.character.hubTileY}
       data-campaign-title={snapshot.campaign?.title ?? ""}
+      data-campaign-status={snapshot.campaign?.status ?? ""}
+      data-revision={snapshot.revision}
       data-quest-count={snapshot.quests.length}
       data-available-count={snapshot.quests.filter((quest) => quest.displayState === "READY").length}
     />

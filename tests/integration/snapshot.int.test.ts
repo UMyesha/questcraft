@@ -34,6 +34,8 @@ describe("buildWorldSnapshot", () => {
       "mastery",
       "quests",
       "regions",
+      // Phase 6 (D-021): the world revision that orders snapshots and patches.
+      "revision",
       "skills",
       "unlockedRegionIds",
       "unlockedSkillIds",

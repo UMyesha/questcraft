@@ -1,5 +1,6 @@
 import type { WorldSnapshot } from "@/domain/world/snapshot.types";
 import type { InteractableKind } from "@/game/bridge/types";
+import { ForgePanel } from "../forge/ForgePanel";
 import { QuestLogPanel, type QuestControls } from "./QuestLogPanel";
 import {
   BossTrialsPanel,
@@ -26,11 +27,14 @@ export function OverlayBody({
   kind,
   snapshot,
   controls,
+  onForged,
 }: {
   kind: InteractableKind;
   snapshot: WorldSnapshot;
   /** Absent in a read-only render; the Quest Board is the only mutable view. */
   controls?: QuestControls;
+  /** Called when the player leaves the forge after a campaign is sealed. */
+  onForged?: () => void;
 }) {
   switch (kind) {
     case "QUEST_BOARD":
@@ -42,6 +46,10 @@ export function OverlayBody({
         />
       );
     case "GUILD_MASTER":
+      // INV-CAMPAIGN-3: an ACTIVE campaign shows its standing, never a form.
+      // With none, or once it is COMPLETED, the Guild Master offers the forge.
+      if (snapshot.campaign?.status !== "ACTIVE")
+        return <ForgePanel campaign={snapshot.campaign} {...(onForged ? { onReturn: onForged } : {})} />;
       return (
         <CampaignStatusPanel
           campaign={snapshot.campaign}

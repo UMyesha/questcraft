@@ -1,0 +1,356 @@
+{
+  "title": "The Ironbound Codex of Rust",
+  "premise": "The Guild has opened the Rust Codex to you. Three regions lie ahead: the Syntax Meadows where every program begins, the Forest of Modules where code learns to cooperate, and the Citadel of Craft where you will ship something real in Rust.",
+  "goalRestatement": "Learn to write, test and ship real programs in Rust.",
+  "skills": [
+    {
+      "key": "syntax-fluency",
+      "name": "Rust Syntax",
+      "description": "Reading and writing everyday Rust without reaching for a reference.",
+      "requires": []
+    },
+    {
+      "key": "data-modelling",
+      "name": "Data Modelling",
+      "description": "Shaping problems into types and collections that Rust handles well.",
+      "requires": [
+        "syntax-fluency"
+      ]
+    },
+    {
+      "key": "testing-discipline",
+      "name": "Testing Discipline",
+      "description": "Proving code works with cargo test before trusting it.",
+      "requires": [
+        "syntax-fluency"
+      ]
+    },
+    {
+      "key": "shipping-craft",
+      "name": "Shipping Craft",
+      "description": "Packaging, documenting and releasing work another person can run.",
+      "requires": [
+        "data-modelling",
+        "testing-discipline"
+      ]
+    }
+  ],
+  "regions": [
+    {
+      "key": "syntax-meadows",
+      "title": "The Syntax Meadows",
+      "description": "Open fields where your first Rust programs take root and the toolchain stops being a mystery.",
+      "biome": "MEADOW",
+      "chains": [
+        {
+          "key": "first-light",
+          "title": "First Light",
+          "premise": "Install the tools and make Rust answer you.",
+          "quests": [
+            {
+              "key": "kindle-the-toolchain",
+              "title": "Kindle the Toolchain",
+              "flavorText": "Every journey starts with a working forge.",
+              "objective": "Install rustup and cargo and run a program that prints your name and today's date.",
+              "acceptanceCriteria": [
+                "The program runs from a terminal without errors",
+                "You can explain what each line of it does"
+              ],
+              "difficulty": "TRIVIAL",
+              "kind": "STANDARD",
+              "estimatedMinutes": 30,
+              "skillKeys": [
+                "syntax-fluency"
+              ],
+              "requires": [],
+              "requiresAnyOf": []
+            },
+            {
+              "key": "variables-and-branches",
+              "title": "Forks in the Path",
+              "flavorText": "A program that cannot decide is only a recipe.",
+              "objective": "Write a Rust program that reads a number and reports whether it is even, odd, negative or zero.",
+              "acceptanceCriteria": [
+                "All four cases print the right message",
+                "Invalid input is handled without a crash"
+              ],
+              "difficulty": "EASY",
+              "kind": "STANDARD",
+              "estimatedMinutes": 45,
+              "skillKeys": [
+                "syntax-fluency"
+              ],
+              "requires": [
+                "kindle-the-toolchain"
+              ],
+              "requiresAnyOf": []
+            },
+            {
+              "key": "loops-and-functions",
+              "title": "The Looping Well",
+              "flavorText": "Repetition, tamed, becomes power.",
+              "objective": "Write three small functions in Rust: one sums a list, one finds its largest value, one counts words in a sentence.",
+              "acceptanceCriteria": [
+                "Each function is called with at least two different inputs",
+                "No function is longer than twenty lines"
+              ],
+              "difficulty": "EASY",
+              "kind": "STANDARD",
+              "estimatedMinutes": 60,
+              "skillKeys": [
+                "syntax-fluency"
+              ],
+              "requires": [
+                "variables-and-branches"
+              ],
+              "requiresAnyOf": []
+            },
+            {
+              "key": "trial-of-syntax",
+              "title": "Trial of the Meadow Warden",
+              "flavorText": "The warden asks for one program built from everything you know.",
+              "objective": "Build a number-guessing game in Rust with a loop, branching hints, input validation and a final score.",
+              "acceptanceCriteria": [
+                "The game can be played start to finish",
+                "Bad input never crashes it",
+                "The code is split into named functions"
+              ],
+              "difficulty": "BOSS",
+              "kind": "BOSS",
+              "estimatedMinutes": 120,
+              "skillKeys": [
+                "syntax-fluency"
+              ],
+              "requires": [
+                "loops-and-functions"
+              ],
+              "requiresAnyOf": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "forest-of-modules",
+      "title": "The Forest of Modules",
+      "description": "Dense woods where Rust programs grow into modules, data structures and tests that guard them.",
+      "biome": "FOREST",
+      "chains": [
+        {
+          "key": "shapes-of-data",
+          "title": "Shapes of Data",
+          "premise": "Learn how Rust wants data to be organised.",
+          "quests": [
+            {
+              "key": "collections-study",
+              "title": "The Collector's Satchel",
+              "flavorText": "Lists, maps and sets each carry a different load.",
+              "objective": "Model a small library catalogue in Rust using ownership, borrowing and enums with match, supporting add, search and remove.",
+              "acceptanceCriteria": [
+                "Searching by title and by author both work",
+                "Removing a missing book is handled gracefully"
+              ],
+              "difficulty": "STANDARD",
+              "kind": "STANDARD",
+              "estimatedMinutes": 90,
+              "skillKeys": [
+                "data-modelling"
+              ],
+              "requires": [],
+              "requiresAnyOf": []
+            },
+            {
+              "key": "modules-and-packages",
+              "title": "Roots and Packages",
+              "flavorText": "No coder works alone; libraries are old allies.",
+              "objective": "Split the catalogue into separate modules and add one dependency through crates from crates.io.",
+              "acceptanceCriteria": [
+                "The project builds from a clean checkout",
+                "The dependency is declared, not copied in"
+              ],
+              "difficulty": "STANDARD",
+              "kind": "STANDARD",
+              "estimatedMinutes": 75,
+              "skillKeys": [
+                "data-modelling",
+                "shipping-craft"
+              ],
+              "requires": [
+                "collections-study"
+              ],
+              "requiresAnyOf": []
+            }
+          ]
+        },
+        {
+          "key": "wardens-of-correctness",
+          "title": "Wardens of Correctness",
+          "premise": "Code you cannot test is code you cannot change.",
+          "quests": [
+            {
+              "key": "first-test-suite",
+              "title": "Oaths of the Test Suite",
+              "flavorText": "A test is a promise the code must keep.",
+              "objective": "Write at least eight cargo test tests for the catalogue, including empty and duplicate cases.",
+              "acceptanceCriteria": [
+                "All tests pass",
+                "At least two tests cover edge cases"
+              ],
+              "difficulty": "STANDARD",
+              "kind": "STANDARD",
+              "estimatedMinutes": 90,
+              "skillKeys": [
+                "testing-discipline"
+              ],
+              "requires": [],
+              "requiresAnyOf": []
+            },
+            {
+              "key": "error-handling",
+              "title": "Mending Broken Bridges",
+              "flavorText": "Failure handled well is a feature.",
+              "objective": "Make the catalogue load from and save to a file, handling missing or corrupt files with clear Rust error handling.",
+              "acceptanceCriteria": [
+                "A missing file starts an empty catalogue",
+                "A corrupt file produces a readable message, not a crash"
+              ],
+              "difficulty": "STANDARD",
+              "kind": "STANDARD",
+              "estimatedMinutes": 90,
+              "skillKeys": [
+                "testing-discipline",
+                "data-modelling"
+              ],
+              "requires": [
+                "first-test-suite"
+              ],
+              "requiresAnyOf": []
+            },
+            {
+              "key": "trial-of-modules",
+              "title": "The Grove Keeper's Audit",
+              "flavorText": "The keeper reads every line and runs every test.",
+              "objective": "Refactor the catalogue so data, storage and interface live in separate Rust modules, with the test suite still green.",
+              "acceptanceCriteria": [
+                "Each module has a single clear responsibility",
+                "Every test still passes after the refactor",
+                "A friend can run it from your written instructions"
+              ],
+              "difficulty": "BOSS",
+              "kind": "BOSS",
+              "estimatedMinutes": 180,
+              "skillKeys": [
+                "data-modelling",
+                "testing-discipline"
+              ],
+              "requires": [
+                "modules-and-packages",
+                "error-handling"
+              ],
+              "requiresAnyOf": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "citadel-of-craft",
+      "title": "The Citadel of Craft",
+      "description": "The high citadel where Rust work leaves your machine and survives contact with other people.",
+      "biome": "CITADEL",
+      "chains": [
+        {
+          "key": "the-capstone-forge",
+          "title": "The Capstone Forge",
+          "premise": "Plan, build and release a fast log-file analyser.",
+          "quests": [
+            {
+              "key": "capstone-blueprint",
+              "title": "Drafting the Blueprint",
+              "flavorText": "A plan written down is half a project built.",
+              "objective": "Write a one-page plan for a fast log-file analyser: features, data model, and what will be left out.",
+              "acceptanceCriteria": [
+                "The plan lists no more than five features",
+                "It names what is deliberately out of scope"
+              ],
+              "difficulty": "EASY",
+              "kind": "STANDARD",
+              "estimatedMinutes": 45,
+              "skillKeys": [
+                "data-modelling",
+                "shipping-craft"
+              ],
+              "requires": [],
+              "requiresAnyOf": []
+            },
+            {
+              "key": "concurrency-study",
+              "title": "Many Hands at Once",
+              "flavorText": "Some work must happen side by side.",
+              "objective": "Use threads with channels in Rust to perform two slow operations at the same time and measure the speed-up.",
+              "acceptanceCriteria": [
+                "Both timings are recorded",
+                "Shared data is protected from races"
+              ],
+              "difficulty": "HARD",
+              "kind": "STANDARD",
+              "estimatedMinutes": 120,
+              "skillKeys": [
+                "syntax-fluency",
+                "testing-discipline"
+              ],
+              "requires": [
+                "capstone-blueprint"
+              ],
+              "requiresAnyOf": []
+            },
+            {
+              "key": "capstone-build",
+              "title": "Raising the Walls",
+              "flavorText": "The plan meets the keyboard.",
+              "objective": "Implement every planned feature of a fast log-file analyser with tests for the core logic.",
+              "acceptanceCriteria": [
+                "Every planned feature works end to end",
+                "The core logic has automated tests"
+              ],
+              "difficulty": "HARD",
+              "kind": "STANDARD",
+              "estimatedMinutes": 360,
+              "skillKeys": [
+                "data-modelling",
+                "testing-discipline",
+                "shipping-craft"
+              ],
+              "requires": [
+                "concurrency-study"
+              ],
+              "requiresAnyOf": []
+            },
+            {
+              "key": "trial-of-craft",
+              "title": "The Citadel Release",
+              "flavorText": "The gates open only for work that others can use.",
+              "objective": "Publish a fast log-file analyser with a README, installation steps and a tagged release that another person installs and runs.",
+              "acceptanceCriteria": [
+                "Someone else installs and runs it from your README",
+                "The release is tagged with a version number",
+                "Known limitations are written down honestly"
+              ],
+              "difficulty": "BOSS",
+              "kind": "BOSS",
+              "estimatedMinutes": 240,
+              "skillKeys": [
+                "shipping-craft",
+                "testing-discipline"
+              ],
+              "requires": [
+                "capstone-build"
+              ],
+              "requiresAnyOf": []
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

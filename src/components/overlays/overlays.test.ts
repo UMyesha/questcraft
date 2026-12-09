@@ -30,6 +30,7 @@ const quest = (facts: Partial<QuestFacts> & Pick<QuestFacts, "questId">) =>
   questSnapshot(facts, { campaignStatus: "ACTIVE", trackedQuestId: "q2" });
 
 const snapshot: WorldSnapshot = {
+  revision: 0,
   character: { id: "c1", name: "Nin", level: 3, totalXp: 450, trackedQuestId: "q2", hubTileX: 20, hubTileY: 18 },
   campaign: { id: "camp1", title: "The Python Path", status: "ACTIVE" },
   quests: [
@@ -362,5 +363,32 @@ describe("OverlayBody mapping", () => {
       expect(OVERLAY_TITLES[kind], kind).toBeTruthy();
     }
     expect(OVERLAY_TITLES.QUEST_BOARD).toBe("Quest Board");
+  });
+});
+
+describe("The Guild Master", () => {
+  const guild = (campaign: WorldSnapshot["campaign"]) =>
+    render(createElement(OverlayBody, { kind: "GUILD_MASTER", snapshot: { ...snapshot, campaign } }));
+
+  it("offers the forge when the character carries no campaign", () => {
+    const markup = guild(null);
+    expect(markup).toContain('data-testid="forge-panel"');
+    expect(markup).toContain('data-testid="forge-input"');
+    expect(markup).toContain("Name your ambition");
+    // No spinner, and no product vocabulary.
+    expect(markup).not.toMatch(/spinner|loading|\bgoal\b|\btask\b/i);
+  });
+
+  it("offers a new campaign once the last one is COMPLETED, acknowledging it", () => {
+    const markup = guild({ id: "camp1", title: "The Python Path", status: "COMPLETED" });
+    expect(markup).toContain('data-testid="forge-panel"');
+    expect(markup).toContain("The Python Path");
+  });
+
+  it("shows standing, never a form, while a campaign is ACTIVE (INV-CAMPAIGN-3)", () => {
+    const markup = guild({ id: "camp1", title: "The Python Path", status: "ACTIVE" });
+    expect(markup).not.toContain("forge-panel");
+    expect(markup).not.toContain("<textarea");
+    expect(markup).toContain('data-testid="campaign-title"');
   });
 });

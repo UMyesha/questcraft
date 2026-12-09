@@ -131,6 +131,8 @@ function settledPatch(facts: WorldFacts): WorldPatch {
   const level = levelOf(facts);
   return {
     characterId: facts.character.id,
+    campaignId: facts.campaign?.id ?? null,
+    revision: facts.character.revision,
     xp: { gained: 0, total: facts.character.totalXp },
     level: { before: level, after: level },
     mastery: [...facts.masteryBySkillId].map(([skillId, entry]) => ({
@@ -271,7 +273,7 @@ export async function acceptQuest(userId: string, input: unknown): Promise<Quest
         if (facts.character.trackedQuestId === questId) return ok(settledPatch(facts));
         await tx.character.update({
           where: { id: facts.character.id },
-          data: { trackedQuestId: questId },
+          data: { trackedQuestId: questId, revision: { increment: 1 } },
         });
         const after = await reload(tx, userId, graph);
         return ok({ ...settledPatch(after), trackedQuestId: questId });
@@ -292,7 +294,7 @@ export async function acceptQuest(userId: string, input: unknown): Promise<Quest
 
       await tx.character.update({
         where: { id: facts.character.id },
-        data: { trackedQuestId: questId },
+        data: { trackedQuestId: questId, revision: { increment: 1 } },
       });
 
       const after = await reload(tx, userId, graph);
@@ -344,12 +346,10 @@ export async function abandonQuest(userId: string, input: unknown): Promise<Ques
 
       // You cannot track a road you walked away from.
       const clearsTracked = facts.character.trackedQuestId === questId;
-      if (clearsTracked) {
-        await tx.character.update({
-          where: { id: facts.character.id },
-          data: { trackedQuestId: null },
-        });
-      }
+      await tx.character.update({
+        where: { id: facts.character.id },
+        data: { revision: { increment: 1 }, ...(clearsTracked ? { trackedQuestId: null } : {}) },
+      });
 
       const after = await reload(tx, userId, graph);
       return ok({
@@ -390,7 +390,7 @@ export async function trackQuest(userId: string, input: unknown): Promise<QuestR
 
       await tx.character.update({
         where: { id: facts.character.id },
-        data: { trackedQuestId: questId },
+        data: { trackedQuestId: questId, revision: { increment: 1 } },
       });
 
       const after = await reload(tx, userId, graph);
@@ -568,6 +568,7 @@ export async function completeQuest(userId: string, input: unknown): Promise<Que
         data: {
           totalXp,
           level: levelAfter,
+          revision: { increment: 1 },
           ...(clearsTracked ? { trackedQuestId: null } : {}),
         },
       });
@@ -591,6 +592,8 @@ export async function completeQuest(userId: string, input: unknown): Promise<Que
       //     would have to add up for itself.
       return ok({
         characterId: facts.character.id,
+        campaignId: campaign.id,
+        revision: after.character.revision,
         xp: { gained: plan.characterXp, total: totalXp },
         level: { before: levelBefore, after: levelAfter },
         mastery,

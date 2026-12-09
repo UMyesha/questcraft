@@ -10,7 +10,8 @@ import {
 } from "@/server/actions/quests";
 import type { ActionResult } from "@/server/actions/types";
 import { gameCommands } from "./bus";
-import { worldStore } from "./worldStore";
+import { resyncWorld } from "./resync";
+import { patchApplied, worldStore } from "./worldStore";
 
 /**
  * The one path a mutation takes from a click to the screen.
@@ -66,9 +67,17 @@ export function useQuestActions(onPatch?: (patch: WorldPatch) => void): QuestAct
             setError(result.error);
             return;
           }
-          worldStore.getState().applyPatch(result.data);
+          // A patch older than the read model (a slow response overtaken by a
+          // newer one), or one about another campaign, is dropped here — and
+          // because nothing is applied, nothing is sent to Phaser and nothing
+          // celebrates.
+          const disposition = worldStore.getState().applyPatch(result.data);
+          if (!patchApplied(disposition)) return;
           gameCommands.emit({ type: "world:patch", patch: result.data });
           onPatch?.(result.data);
+          // More than one revision ahead: something else changed the world
+          // too (another tab). Converge on a full read.
+          if (disposition === "APPLY_AND_RESYNC") void resyncWorld().catch(() => undefined);
         } catch {
           // A network or server fault, never a rule: say so without a stack.
           setError("The Guild could not be reached.");

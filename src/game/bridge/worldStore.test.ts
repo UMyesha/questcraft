@@ -13,7 +13,8 @@ import {
 
 const AVAILABLE: Availability = { kind: "AVAILABLE" };
 
-const snapshotFor = (characterId: string, name: string, totalXp = 0): WorldSnapshot => ({
+const snapshotFor = (characterId: string, name: string, totalXp = 0, revision = 0): WorldSnapshot => ({
+  revision,
   character: { id: characterId, name, level: 1, totalXp, trackedQuestId: null, hubTileX: 20, hubTileY: 18 },
   campaign: { id: `camp-${characterId}`, title: `${name}'s Path`, status: "ACTIVE" },
   quests: [questSnapshot({ questId: "q1", title: "Root", availability: AVAILABLE })],
@@ -24,8 +25,10 @@ const snapshotFor = (characterId: string, name: string, totalXp = 0): WorldSnaps
   unlockedSkillIds: [],
 });
 
-const patchFor = (characterId: string): WorldPatch => ({
+const patchFor = (characterId: string, revision = 1, campaignId = `camp-${characterId}`): WorldPatch => ({
   characterId,
+  campaignId,
+  revision,
   xp: { gained: 120, total: 120 },
   level: { before: 1, after: 2 },
   mastery: [],
@@ -80,7 +83,7 @@ describe("worldStore", () => {
   describe("applyPatch", () => {
     it("delegates to the domain and updates the read model", () => {
       worldStore.getState().hydrate(snapshotFor("c1", "Alice"));
-      expect(worldStore.getState().applyPatch(patchFor("c1"))).toBe(true);
+      expect(worldStore.getState().applyPatch(patchFor("c1"))).toBe("APPLY");
 
       const character = selectCharacter(worldStore.getState());
       expect(character).toMatchObject({ level: 2, totalXp: 120 });
@@ -91,18 +94,43 @@ describe("worldStore", () => {
       worldStore.getState().applyPatch(patchFor("c1"));
       const once = worldStore.getState().snapshot;
 
-      worldStore.getState().applyPatch(patchFor("c1"));
+      // The replay carries the same revision, so it is recognised and dropped.
+      expect(worldStore.getState().applyPatch(patchFor("c1"))).toBe("STALE");
       expect(worldStore.getState().snapshot).toEqual(once);
+    });
+
+    it("drops a late patch that an newer one has overtaken", () => {
+      worldStore.getState().hydrate(snapshotFor("c1", "Alice"));
+      // Revision 2 (a later completion: 400 XP) lands first...
+      const newer = { ...patchFor("c1", 2), xp: { gained: 280, total: 400 }, level: { before: 2, after: 3 } };
+      expect(worldStore.getState().applyPatch(newer)).toBe("APPLY_AND_RESYNC");
+      // ...then revision 1 (120 XP) arrives late. It must not put the old total back.
+      expect(worldStore.getState().applyPatch(patchFor("c1", 1))).toBe("STALE");
+      expect(selectCharacter(worldStore.getState())).toMatchObject({ totalXp: 400, level: 3 });
+      expect(worldStore.getState().snapshot?.revision).toBe(2);
+    });
+
+    it("drops a patch about a previous campaign", () => {
+      worldStore.getState().hydrate(snapshotFor("c1", "Alice", 0, 5));
+      expect(worldStore.getState().applyPatch(patchFor("c1", 9, "an-old-campaign"))).toBe("FOREIGN");
+      expect(selectCharacter(worldStore.getState())?.totalXp).toBe(0);
+    });
+
+    it("refuses to hydrate a snapshot older than the one it holds", () => {
+      worldStore.getState().hydrate(snapshotFor("c1", "Alice", 500, 4));
+      expect(worldStore.getState().hydrate(snapshotFor("c1", "Alice", 100, 3))).toBe(false);
+      expect(selectCharacter(worldStore.getState())?.totalXp).toBe(500);
+      expect(worldStore.getState().hydrate(snapshotFor("c1", "Alice", 600, 4))).toBe(true);
     });
 
     it("refuses a patch for a different character", () => {
       worldStore.getState().hydrate(snapshotFor("c1", "Alice"));
-      expect(worldStore.getState().applyPatch(patchFor("someone-else"))).toBe(false);
+      expect(worldStore.getState().applyPatch(patchFor("someone-else", 1, "camp-c1"))).toBe("FOREIGN");
       expect(selectCharacter(worldStore.getState())?.level).toBe(1);
     });
 
     it("refuses a patch before hydration", () => {
-      expect(worldStore.getState().applyPatch(patchFor("c1"))).toBe(false);
+      expect(worldStore.getState().applyPatch(patchFor("c1"))).toBe("FOREIGN");
     });
   });
 

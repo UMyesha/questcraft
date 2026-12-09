@@ -11,6 +11,8 @@ const LOCKED: Availability = {
 
 const patch = (overrides: Partial<WorldPatch> = {}): WorldPatch => ({
   characterId: "c1",
+  campaignId: "camp1",
+  revision: 1,
   xp: { gained: 120, total: 120 },
   level: { before: 1, after: 1 },
   mastery: [],

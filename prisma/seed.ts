@@ -141,6 +141,25 @@ async function main(): Promise<void> {
     select: { id: true },
   });
 
+  // ── Trophies ──
+  for (const trophy of fixture.trophies) {
+    const data = { kind: trophy.kind, name: trophy.name, description: trophy.description, rarity: trophy.rarity };
+    await db.trophy.upsert({
+      where: { key: trophy.key },
+      create: { id: id("trp", trophy.key), key: trophy.key, ...data },
+      update: data,
+    });
+  }
+
+  // ── The demo campaign: published once, then immutable ──
+  // A published campaign graph cannot be changed in place (the database refuses
+  // it — see the Phase 6 migration), so a second seed leaves it exactly as it
+  // is, along with any progress the demo character has made through it.
+  const published = await db.campaign.findUnique({ where: { id: campaignId }, select: { id: true } });
+  if (published) {
+    console.log(`seed: ${fixture.title} is already published; demo account ${DEMO_EMAIL} refreshed`);
+    return;
+  }
   const campaignData = {
     characterId: character.id,
     title: fixture.title,
@@ -285,16 +304,6 @@ async function main(): Promise<void> {
         },
       });
     }
-  }
-
-  // ── Trophies ──
-  for (const trophy of fixture.trophies) {
-    const data = { kind: trophy.kind, name: trophy.name, description: trophy.description, rarity: trophy.rarity };
-    await db.trophy.upsert({
-      where: { key: trophy.key },
-      create: { id: id("trp", trophy.key), key: trophy.key, ...data },
-      update: data,
-    });
   }
 
   console.log(

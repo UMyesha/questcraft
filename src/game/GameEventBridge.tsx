@@ -7,6 +7,7 @@ import { OverlayFrame } from "@/components/overlays/OverlayFrame";
 import { hasCelebration, type WorldPatch } from "@/domain/world/snapshot.types";
 import { saveHubPositionAction } from "@/server/actions/character";
 import { gameCommands, gameEvents } from "./bridge/bus";
+import { resyncWorld } from "./bridge/resync";
 import { POSITION_PERSIST_DEBOUNCE_MS, createDebouncer, type TilePosition } from "./bridge/timing";
 import type { InteractableRef } from "./bridge/types";
 import { useQuestActions } from "./bridge/useQuestActions";
@@ -92,6 +93,19 @@ export function GameEventBridge() {
     setFocusedTarget(null);
   }, []);
 
+  // A new campaign was sealed: load the authoritative world (the new campaign,
+  // the same character and hub position) and hand it to the store and Phaser,
+  // then step back into town. Late responses about the old campaign are now
+  // FOREIGN to the store and are dropped.
+  const onForged = useCallback(() => {
+    void resyncWorld()
+      .catch(() => false)
+      .finally(() => {
+        setCelebrating(null);
+        setFocusedTarget(null);
+      });
+  }, []);
+
   if (!focusedTarget || !snapshot) return null;
 
   // The payoff plays over the world, not over a panel covering it.
@@ -102,6 +116,7 @@ export function GameEventBridge() {
       <OverlayBody
         kind={focusedTarget.kind}
         snapshot={snapshot}
+        onForged={onForged}
         controls={{
           pendingQuestId: actions.pendingQuestId,
           onAccept: actions.accept,

@@ -5,8 +5,9 @@ import { hold, hubState, signUpAndAwaken, teleport, waitForHub } from "./helpers
  * The bridge, end to end: walk up to something, see an in-world prompt, press E,
  * get the right overlay, close it, and keep playing.
  *
- * These use a freshly signed-up character, which has no campaign until Phase 6 —
- * so the overlays render their empty states here. questlog.spec.ts covers the
+ * These use a freshly signed-up character, which has no campaign until it forges
+ * one — so the overlays render their empty states here, and the Guild Master
+ * offers the forge (forge.spec.ts drives it). questlog.spec.ts covers the
  * same overlays against the seeded fixture campaign.
  */
 
@@ -27,6 +28,8 @@ const INTERACTABLES = [
     prompt: "Speak to the Guild Master",
     title: "The Guild Master",
     panel: "campaign-status",
+    // Phase 6: with no campaign, the Guild Master offers the forge (COMMISSION).
+    controls: 2,
   },
   {
     name: "Academy door",
@@ -100,8 +103,8 @@ test.describe("The bridge", () => {
       const dialog = page.getByRole("dialog", { name: spot.title });
       await expect(dialog, `${spot.name}: overlay`).toBeVisible();
       await expect(page.getByTestId(spot.panel), `${spot.name}: panel`).toBeVisible();
-      // Read-only in Phase 4: CLOSE is the only control in the frame.
-      await expect(dialog.locator("button")).toHaveCount(1);
+      // Read-only overlays have CLOSE as their only control; the forge adds one.
+      await expect(dialog.locator("button")).toHaveCount("controls" in spot ? spot.controls : 1);
 
       const open = await hubState(page);
       expect(open!.keyboardEnabled, `${spot.name}: keyboard released`).toBe(false);

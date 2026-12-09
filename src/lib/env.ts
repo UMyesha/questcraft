@@ -24,6 +24,19 @@ export interface EnvError {
 
 const MIN_AUTH_SECRET_LENGTH = 32;
 
+/** Efforts the optional LLM provider may be configured with. */
+export const LLM_EFFORTS = ["low", "medium", "high"] as const;
+/** Presentation pacing between forge frames; bounded so it can never eat the deadline. */
+export const MAX_FORGE_PACE_MS = 2000;
+export const DEFAULT_FORGE_PACE_MS = 350;
+
+/** The pacing to use, or the default when unset or invalid (validation reports invalid values). */
+export function resolveForgePace(env: EnvSource): number {
+  const raw = env.FORGE_PACE_MS;
+  if (!isSet(raw) || !/^\d{1,4}$/.test(raw)) return DEFAULT_FORGE_PACE_MS;
+  return Math.min(Number(raw), MAX_FORGE_PACE_MS);
+}
+
 function isSet(value: string | undefined): value is string {
   return value !== undefined && value.trim() !== "";
 }
@@ -57,11 +70,25 @@ export function collectEnvErrors(env: EnvSource, context: EnvContext): EnvError[
       variable: "CAMPAIGN_GENERATOR",
       message: '"fixture" is for seed and E2E builds only and cannot run in production; use "template"',
     });
-  } else if (generator === "llm" && !isSet(env.ANTHROPIC_API_KEY) && !isSet(env.OPENAI_API_KEY)) {
+  } else if (generator === "llm" && !isSet(env.ANTHROPIC_API_KEY)) {
+    // The selected provider is Anthropic's; OPENAI_API_KEY alone cannot serve it.
     errors.push({
       variable: "CAMPAIGN_GENERATOR",
-      message: '"llm" requires ANTHROPIC_API_KEY or OPENAI_API_KEY',
+      message: '"llm" requires ANTHROPIC_API_KEY',
     });
+  }
+
+  const model = env.CAMPAIGN_LLM_MODEL;
+  if (isSet(model) && !/^claude-[a-z0-9.-]{1,60}$/.test(model)) {
+    errors.push({ variable: "CAMPAIGN_LLM_MODEL", message: "must be a Claude model id such as claude-opus-5-5" });
+  }
+  const effort = env.CAMPAIGN_LLM_EFFORT;
+  if (isSet(effort) && !(LLM_EFFORTS as readonly string[]).includes(effort)) {
+    errors.push({ variable: "CAMPAIGN_LLM_EFFORT", message: `must be one of: ${LLM_EFFORTS.join(", ")}` });
+  }
+  const pace = env.FORGE_PACE_MS;
+  if (isSet(pace) && (!/^\d{1,4}$/.test(pace) || Number(pace) > MAX_FORGE_PACE_MS)) {
+    errors.push({ variable: "FORGE_PACE_MS", message: `must be an integer from 0 to ${MAX_FORGE_PACE_MS}` });
   }
 
   const databaseUrl = env.DATABASE_URL;

@@ -11,6 +11,7 @@ const LOCKED: Availability = {
 };
 
 const snapshot = (): WorldSnapshot => ({
+  revision: 3,
   character: { id: "c1", name: "Hero", level: 2, totalXp: 150, trackedQuestId: "q1", hubTileX: 20, hubTileY: 18 },
   campaign: { id: "camp1", title: "The Python Path", status: "ACTIVE" },
   quests: [
@@ -35,6 +36,8 @@ const snapshot = (): WorldSnapshot => ({
 
 const patch = (overrides: Partial<WorldPatch> = {}): WorldPatch => ({
   characterId: "c1",
+  campaignId: "camp1",
+  revision: 4,
   xp: { gained: 120, total: 270 },
   level: { before: 2, after: 3 },
   mastery: [{ skillId: "python", xp: 120, rank: "NOVICE", rankChanged: false }],

@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_CAMPAIGN_GENERATOR,
+  DEFAULT_FORGE_PACE_MS,
+  MAX_FORGE_PACE_MS,
   collectEnvErrors,
+  resolveForgePace,
   formatEnvErrors,
   resolveCampaignGenerator,
   type EnvSource,
@@ -79,7 +82,23 @@ describe("collectEnvErrors", () => {
   it("requires an API key for the llm generator", () => {
     expect(variables({ CAMPAIGN_GENERATOR: "llm" }, "build")).toEqual(["CAMPAIGN_GENERATOR"]);
     expect(collectEnvErrors({ CAMPAIGN_GENERATOR: "llm", ANTHROPIC_API_KEY: "key" }, "build")).toEqual([]);
-    expect(collectEnvErrors({ CAMPAIGN_GENERATOR: "llm", OPENAI_API_KEY: "key" }, "build")).toEqual([]);
+    // Phase 6 selected Anthropic as the provider: an OpenAI key alone cannot serve it.
+    expect(variables({ CAMPAIGN_GENERATOR: "llm", OPENAI_API_KEY: "key" }, "build")).toEqual(["CAMPAIGN_GENERATOR"]);
+  });
+
+  it("validates the optional LLM model, effort and forge pacing", () => {
+    expect(collectEnvErrors({ CAMPAIGN_LLM_MODEL: "claude-opus-5-5", CAMPAIGN_LLM_EFFORT: "medium", FORGE_PACE_MS: "0" }, "build")).toEqual([]);
+    expect(variables({ CAMPAIGN_LLM_MODEL: "gpt-5" }, "build")).toEqual(["CAMPAIGN_LLM_MODEL"]);
+    expect(variables({ CAMPAIGN_LLM_EFFORT: "max" }, "build")).toEqual(["CAMPAIGN_LLM_EFFORT"]);
+    expect(variables({ FORGE_PACE_MS: "-1" }, "build")).toEqual(["FORGE_PACE_MS"]);
+    expect(variables({ FORGE_PACE_MS: "5000" }, "build")).toEqual(["FORGE_PACE_MS"]);
+  });
+
+  it("resolves forge pacing with a bounded default", () => {
+    expect(resolveForgePace({})).toBe(DEFAULT_FORGE_PACE_MS);
+    expect(resolveForgePace({ FORGE_PACE_MS: "0" })).toBe(0);
+    expect(resolveForgePace({ FORGE_PACE_MS: "9999" })).toBe(MAX_FORGE_PACE_MS);
+    expect(resolveForgePace({ FORGE_PACE_MS: "soon" })).toBe(DEFAULT_FORGE_PACE_MS);
   });
 
   it("requires DATABASE_URL and AUTH_SECRET at production runtime but not at build time", () => {
