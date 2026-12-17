@@ -4,6 +4,7 @@ import { forgeErrorMessage, type ForgeWireEvent } from "@/lib/forgeProtocol";
 import { SSE_HEARTBEAT, encodeSse } from "@/lib/sse";
 import { getSessionUserId } from "@/server/authz";
 import { runGeneration } from "@/server/forgeRunner";
+import { declaredLengthRefusal, readBoundedText, refusalStatus } from "@/server/http/boundedBody";
 import { GenerationError, getGenerationStatus, reserveGeneration } from "@/server/services/generationService";
 
 /**
@@ -21,6 +22,7 @@ import { GenerationError, getGenerationStatus, reserveGeneration } from "@/serve
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+/** UTF-8 bytes, not string length: see src/server/http/boundedBody.ts. */
 const MAX_BODY_BYTES = 4096;
 const HEARTBEAT_MS = 15_000;
 
@@ -89,23 +91,32 @@ function sseResponse(run: (emit: (event: ForgeWireEvent) => void) => Promise<voi
 }
 
 export async function POST(request: Request): Promise<Response> {
+  // A declared oversize body is refused before the session lookup and before a
+  // single body byte is read.
+  const declared = declaredLengthRefusal(request.headers, MAX_BODY_BYTES);
+  if (declared) return refuse(refusalStatus(declared), "E_INVALID_AMBITION");
+
   const userId = await getSessionUserId();
   if (!userId) return refuse(401, "E_UNAUTHORIZED");
 
-  const raw = await request.text();
-  if (raw.length > MAX_BODY_BYTES) return refuse(413, "E_INVALID_AMBITION");
+  // The real ceiling: UTF-8 bytes, counted while reading, so a body without a
+  // Content-Length (or with a false one) is cut off at MAX_BODY_BYTES too.
+  // Nothing below — JSON.parse, the schema, the quota, the provider — runs on
+  // a body that failed here.
+  const body = await readBoundedText(request, MAX_BODY_BYTES);
+  if (!body.ok) return refuse(refusalStatus(body.reason), "E_INVALID_AMBITION");
   let json: unknown;
   try {
-    json = JSON.parse(raw);
+    json = JSON.parse(body.text);
   } catch {
     return refuse(400, "E_INVALID_AMBITION");
   }
-  const body = bodySchema.safeParse(json);
-  if (!body.success) return refuse(400, "E_INVALID_AMBITION");
+  const parsed = bodySchema.safeParse(json);
+  if (!parsed.success) return refuse(400, "E_INVALID_AMBITION");
 
   let reservation;
   try {
-    reservation = await reserveGeneration(userId, body.data.requestId, body.data.goal);
+    reservation = await reserveGeneration(userId, parsed.data.requestId, parsed.data.goal);
   } catch (error) {
     if (error instanceof GenerationError)
       return refuse(STATUS_BY_CODE[error.code] ?? 409, error.code, error.generationId ? { generationId: error.generationId } : {});

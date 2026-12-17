@@ -17,6 +17,7 @@ import { RetryExhaustedError } from "../retry";
 import { runSerializable, type Tx } from "../tx";
 import {
   completeQuestSchema,
+  criteriaWithinBound,
   questIdSchema,
   trackQuestSchema,
 } from "../validation";
@@ -412,6 +413,8 @@ export async function trackQuest(userId: string, input: unknown): Promise<QuestR
  * happens outside it, and no step can land without the others.
  */
 export async function completeQuest(userId: string, input: unknown): Promise<QuestResult> {
+  // Before zod: an oversized criteria array is refused by its length alone.
+  if (!criteriaWithinBound(input)) return err("E_INVALID_INPUT");
   const parsed = completeQuestSchema.safeParse(input);
   if (!parsed.success) return err("E_INVALID_INPUT");
   const { questId, criteriaChecked, expectedVersion } = parsed.data;

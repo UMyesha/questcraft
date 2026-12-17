@@ -63,10 +63,41 @@ export const trackQuestSchema = z.object({
   questId: idSchema.nullable(),
 });
 
+/** The contract's ceiling on attested criteria per turn-in, and on each one's length. */
+export const MAX_CRITERIA_CHECKED = 20;
+export const MAX_CRITERION_CHARS = 200;
+
+/**
+ * Compensating control for GHSA-mrhx-c7xc-m3w5 (zod < 4.6.6, no 3.x fix).
+ *
+ * Zod 3 records an array's `.max()` violation and then validates EVERY element
+ * anyway, allocating an issue per failing element. So `criteriaChecked` is
+ * bounded here, by its `length` alone, before the schema ever sees it: an
+ * oversized array is refused without reading a single element. This does not
+ * patch zod; it keeps oversized collections away from it. docs/SECURITY.md.
+ *
+ * Returns true when the input may be handed to `completeQuestSchema`. Anything
+ * that is not an oversized array (a missing field, a wrong type) is left for
+ * the schema to reject in the ordinary way.
+ */
+export function criteriaWithinBound(input: unknown): boolean {
+  if (typeof input !== "object" || input === null) return true;
+  let value: unknown;
+  try {
+    value = (input as { readonly criteriaChecked?: unknown }).criteriaChecked;
+  } catch {
+    return false;
+  }
+  return !Array.isArray(value) || value.length <= MAX_CRITERIA_CHECKED;
+}
+
 export const completeQuestSchema = z.object({
   questId: idSchema,
-  /** Which acceptance criteria the player attests to; the server checks them. */
-  criteriaChecked: z.array(z.string().min(1).max(200)).max(20).default([]),
+  /**
+   * Which acceptance criteria the player attests to; the server checks them.
+   * Callers must apply {@link criteriaWithinBound} first.
+   */
+  criteriaChecked: z.array(z.string().min(1).max(MAX_CRITERION_CHARS)).max(MAX_CRITERIA_CHECKED).default([]),
   /**
    * The version the client last saw, for optimistic concurrency. Optional: a
    * client that omits it still cannot bypass any rule, it simply does not get

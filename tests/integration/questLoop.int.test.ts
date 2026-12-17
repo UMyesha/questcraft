@@ -703,3 +703,60 @@ describe("input validation", () => {
     expect(keys.every((row) => row.idempotencyKey.startsWith("qc:"))).toBe(true);
   });
 });
+
+/*
+ * The compensating control for GHSA-mrhx-c7xc-m3w5 (zod 3, no patched 3.x):
+ * an oversized `criteriaChecked` is refused by its length before zod or the
+ * database sees it. docs/SECURITY.md.
+ */
+describe("criteriaChecked size bound", () => {
+  async function progressOf(questId: string) {
+    return db.questProgress.findFirstOrThrow({
+      where: { characterId, questId },
+      select: { status: true, version: true, criteriaChecked: true },
+    });
+  }
+
+  it("turns a quest in with exactly 20 criteria, the contract's maximum", async () => {
+    const questId = world.questIds.root;
+    await expectOk(await acceptQuest(userId, quest(questId)));
+    const required = await criteria(questId);
+    const padded = [...required, ...Array.from({ length: 20 - required.length }, (_, index) => `also attested ${index}`)];
+    expect(padded).toHaveLength(20);
+
+    const patch = await expectOk(await completeQuest(userId, { questId, criteriaChecked: padded }));
+    expect(patch.xp.total).toBe(XP_BY_DIFFICULTY.EASY);
+    expect((await progressOf(questId)).status).toBe("COMPLETED");
+  });
+
+  it("refuses 21 criteria with E_INVALID_INPUT and changes nothing", async () => {
+    const questId = world.questIds.root;
+    await expectOk(await acceptQuest(userId, quest(questId)));
+    const before = await progressOf(questId);
+    const required = await criteria(questId);
+    const tooMany = [...required, ...Array.from({ length: 21 - required.length }, (_, index) => `also attested ${index}`)];
+
+    expect(await expectErr(completeQuest(userId, { questId, criteriaChecked: tooMany }))).toBe("E_INVALID_INPUT");
+    expect(await progressOf(questId)).toEqual(before);
+    expect(await db.xpEntry.count({ where: { characterId } })).toBe(0);
+  });
+
+  it("refuses 100,000 criteria without iterating them, and changes nothing", async () => {
+    const questId = world.questIds.root;
+    await expectOk(await acceptQuest(userId, quest(questId)));
+    const before = await progressOf(questId);
+
+    let reads = 0;
+    const huge = new Proxy(new Array<string>(100_000).fill("read the rite"), {
+      get(target, property, receiver) {
+        if (typeof property === "string" && /^\d+$/.test(property)) reads += 1;
+        return Reflect.get(target, property, receiver) as unknown;
+      },
+    });
+
+    expect(await expectErr(completeQuest(userId, { questId, criteriaChecked: huge }))).toBe("E_INVALID_INPUT");
+    expect(reads).toBe(0);
+    expect(await progressOf(questId)).toEqual(before);
+    expect(await db.xpEntry.count({ where: { characterId } })).toBe(0);
+  });
+});
