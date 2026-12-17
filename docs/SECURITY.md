@@ -22,7 +22,8 @@ called patched because its flaw is unreachable.
 
 `npm audit --omit=dev` after remediation: 7 findings (6 high, 1 moderate),
 every one in the mitigated or accepted rows above. The 1 moderate is `next`
-itself, flagged only because it depends on the nested `postcss`.
+itself, flagged only because it depends on the nested `postcss`. Full
+`npm audit`, development tools included, reports the same 7 (§2.1).
 
 ## 2. Patched production dependencies
 
@@ -34,6 +35,26 @@ itself, flagged only because it depends on the nested `postcss`.
 | `semver` 7.x (`next` → `sharp` → `semver`) | 7.8.5 → **7.8.6** | GHSA-rfgr-cjwv-66j6 | Lowest patched 7.x. sharp only parses its own libvips version ranges with it. |
 
 Unchanged on purpose: Next 15, Prisma 6.19.3, Zod 3.25.76, Phaser 3.90.0.
+
+### 2.1 Patched development tools
+
+These packages are never in the production image. Each was raised to the
+lowest release outside every advisory range, inside its current major.
+
+| Package | Path | Before → after | Advisories closed |
+|---|---|---|---|
+| `vite` | `vitest → vite` | 8.3.0 → **8.3.7** | GHSA-p4f5-76q4-ffq7 (critical, published 2026-12-16), GHSA-587h-7wmj-h5pm, GHSA-698v-4r3x-3vcv, GHSA-r825-w8mm-5pxw, GHSA-9jrq-w75r-8gcw, GHSA-rq7h-c2jc-7f22, GHSA-vfpm-58rq-9qcg |
+| `vitest`, `@vitest/coverage-v8`, `@vitest/mocker` (direct) | | 5.0.1 → **5.0.3** (`^5.0.3`) | GHSA-qxg6-89mg-rqv8, GHSA-xp26-3454-mjgp. Upgraded in lockstep; coverage-v8 peers on the exact vitest version. |
+| `cross-spawn` | `eslint → cross-spawn` | 7.0.6 → **7.1.1** | GHSA-ghv9-86vm-4v8m (critical), GHSA-m6qr-m48x-3xhh, GHSA-w3gc-668g-rf8f. 7.1.1 no longer splits a command string on spaces. Only ESLint depends on it, and QuestCraft code never spawns processes; lint passes on 7.1.1. |
+| `minimatch` | `@typescript-eslint/typescript-estree → minimatch` | 10.2.6 → **11.0.15** | GHSA-c859-jr93-m5j4, GHSA-g3hv-75wg-m249. This needed `@typescript-eslint/*` 8.70.0 → **8.73.0**, the first release on `minimatch ^11`, still within `eslint-config-next`'s `^8` range. |
+| `semver` 6.x | `eslint-plugin-import`, `eslint-plugin-react`, `node-exports-info` | 6.3.1 → **6.3.2** | GHSA-rfgr-cjwv-66j6 |
+
+The lockfile was regenerated on Linux (`node:24-alpine`,
+`npm install --package-lock-only --ignore-scripts`) with unrelated transitive
+packages pinned, so only these upgrades and their required dependencies moved:
+`rolldown` 1.2.18 (`vite` 8.3.7 needs `~1.2.18`), `postcss` 8.5.32 (dev copy),
+`why-is-node-running` 3.2.1 (pinned by `vitest` 5.0.3), and `tinyexec` 1.3.0 → 1.3.1, deduplicated with the copy `nypm` already used.
+After this, full `npm audit` reports only the production rows below.
 
 ## 3. Application hardening
 
